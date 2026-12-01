@@ -144,12 +144,21 @@ describe("repo-sync.sh", () => {
     t.git(t.local, "worktree", "add", "-q", gone, "in-worktree")
     rmSync(gone, { recursive: true })
     mkdirSync(gone)
-    t.advance("in-worktree")
-    const before = ["main", "in-worktree"].map((b) => t.tip(t.local, b))
+    // and another clone took the place of a second one, with a branch of the same name open and behind
+    const taken = join(t.root, "taken")
+    t.git(t.local, "worktree", "add", "-q", taken, "feature")
+    rmSync(taken, { recursive: true })
+    t.git(t.root, "clone", "-q", join(t.root, "origin.git"), taken)
+    t.git(taken, "switch", "-q", "feature")
+    t.advance("in-worktree", "feature")
+    t.git(taken, "fetch", "-q")
+    const before = ["main", "in-worktree", "feature"].map((b) => t.tip(t.local, b))
+    const other = t.tip(taken, "feature")
 
     t.sync()
 
-    expect(["main", "in-worktree"].map((b) => t.tip(t.local, b))).toEqual(before)
+    expect(["main", "in-worktree", "feature"].map((b) => t.tip(t.local, b))).toEqual(before)
+    expect(t.tip(taken, "feature")).toBe(other)
   })
 
   it("brings in a new push on the next quick run, and retries a skip on the next full pass", () => {

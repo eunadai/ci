@@ -76,16 +76,19 @@ operation_in_progress() {
   return 1
 }
 
-# mirrors_remote <worktree> <ref> <the ref its upstream has on the remote>: a linked worktree is
-# usually an agent's, on a branch of its own, and is left alone. One that only mirrors a remote branch
-# (it follows the remote branch of its own name, and no tracked file has an uncommitted change) is
-# safe to fast-forward. The folder must still have that branch open: a stale entry whose folder now
-# belongs to another checkout would move the wrong branch.
+# mirrors_remote <repo> <worktree> <ref> <the ref its upstream has on the remote>: a linked worktree
+# is usually an agent's, on a branch of its own, and is left alone. One that only mirrors a remote
+# branch (it follows the remote branch of its own name, and no tracked file has an uncommitted change)
+# is safe to fast-forward. The folder must still be this clone's, with that branch open: a stale entry
+# whose folder now belongs to another checkout or another clone would move the wrong branch.
 mirrors_remote() {
-  local changes
-  [ "$3" = "$2" ] || return 1
-  [ "$(git -C "$1" symbolic-ref -q HEAD 2>/dev/null)" = "$2" ] || return 1
-  changes=$(git -C "$1" status --porcelain --untracked-files=no 2>/dev/null) || return 1
+  local common changes
+  [ "$4" = "$3" ] || return 1
+  common=$(git -C "$2" rev-parse --git-common-dir 2>/dev/null) || return 1
+  case $common in /*) ;; *) common=$2/$common ;; esac
+  [ "$common" -ef "$1/.git" ] || return 1
+  [ "$(git -C "$2" symbolic-ref -q HEAD 2>/dev/null)" = "$3" ] || return 1
+  changes=$(git -C "$2" status --porcelain --untracked-files=no 2>/dev/null) || return 1
   [ -z "$changes" ]
 }
 
@@ -137,7 +140,7 @@ sync_repo() {
       continue
     fi
     wt=$(printf '%s\n' "$worktrees" | awk -F'\t' -v r="$ref" '$1 == r {print $2; exit}')
-    if [ -n "$wt" ] && [ "$wt" != "$main_wt" ] && ! mirrors_remote "$wt" "$ref" "$remote_ref"; then
+    if [ -n "$wt" ] && [ "$wt" != "$main_wt" ] && ! mirrors_remote "$repo" "$wt" "$ref" "$remote_ref"; then
       record "$repo" "$name" SKIP "checked out in another worktree ($wt), $behind behind"
     elif [ $dry_run = 1 ]; then
       record "$repo" "$name" OK "would fast-forward $behind commit(s)${wt:+ (checked out; skipped if uncommitted changes are in the way)}"
