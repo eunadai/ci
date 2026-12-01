@@ -411,7 +411,7 @@ Num clone deste repo, o mesmo comando roda sem instalar nada no projeto: `npm ci
 Mantém os clones de uma máquina alinhados com o remoto, sem nunca mexer em trabalho em andamento. A cada execução, pergunta a cada remoto para onde apontam as refs (`git ls-remote`, sem baixar nada), faz `fetch --all --prune` só nos repos em que algo mudou e avança por fast-forward toda branch local que está **só atrás** do upstream. Rodando a cada 60 s, um merge chega à máquina em cerca de um minuto. A cada `REPO_SYNC_FULL_EVERY` segundos (padrão 600), uma passada completa busca todos de novo e tenta outra vez o que tinha sido pulado. Os repos rodam 8 de cada vez (`REPO_SYNC_JOBS`). O resto fica como está e vai para o log:
 
 - branch com commits locais que o remoto não tem;
-- branch aberta numa worktree ligada (como as de agentes);
+- branch aberta numa worktree ligada (como as de agentes), a não ser que a worktree só espelhe o remoto: a branch segue a branch remota de mesmo nome e nenhum arquivo versionado tem alteração não commitada;
 - branch em checkout cujos arquivos não commitados seriam sobrescritos (o `merge --ff-only` para antes de tocar em qualquer coisa);
 - repo com rebase, merge, cherry-pick ou bisect em andamento.
 
