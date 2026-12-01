@@ -2,7 +2,7 @@
 // are the ones a sync script gets wrong silently: a branch left behind, or work in progress lost.
 import { describe, expect, it } from "@effect/vitest"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -118,6 +118,38 @@ describe("repo-sync.sh", () => {
     expect(readFileSync(join(mirror, "notes.txt"), "utf8")).toBe("untracked")
     expect(t.tip(t.local, "task")).toBe(before)
     expect(t.log()).toMatch(/ SKIP .* task: checked out in another worktree/)
+  })
+
+  it("keeps an ignored file that the remote starts to track, in a mirror worktree too", () => {
+    const t = setup()
+    const mirror = join(t.root, "mirror")
+    t.git(t.local, "worktree", "add", "-q", mirror, "in-worktree")
+    writeFileSync(join(t.local, ".git", "info", "exclude"), "main.txt\nin-worktree.txt\n")
+    writeFileSync(join(t.local, "main.txt"), "mine")
+    writeFileSync(join(mirror, "in-worktree.txt"), "mine")
+    t.advance("main", "in-worktree")
+    const before = ["main", "in-worktree"].map((b) => t.tip(t.local, b))
+
+    t.sync()
+
+    expect(readFileSync(join(t.local, "main.txt"), "utf8")).toBe("mine")
+    expect(readFileSync(join(mirror, "in-worktree.txt"), "utf8")).toBe("mine")
+    expect(["main", "in-worktree"].map((b) => t.tip(t.local, b))).toEqual(before)
+  })
+
+  it("moves no branch through a worktree entry whose folder is no longer that worktree", () => {
+    const t = setup()
+    // the worktree was deleted by hand and a plain folder took its place, inside the main checkout
+    const gone = join(t.local, "gone")
+    t.git(t.local, "worktree", "add", "-q", gone, "in-worktree")
+    rmSync(gone, { recursive: true })
+    mkdirSync(gone)
+    t.advance("in-worktree")
+    const before = ["main", "in-worktree"].map((b) => t.tip(t.local, b))
+
+    t.sync()
+
+    expect(["main", "in-worktree"].map((b) => t.tip(t.local, b))).toEqual(before)
   })
 
   it("brings in a new push on the next quick run, and retries a skip on the next full pass", () => {
