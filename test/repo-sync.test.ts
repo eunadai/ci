@@ -75,13 +75,14 @@ describe("repo-sync.sh", () => {
 
   it("leaves work in progress as it is and logs each skip once", () => {
     const t = setup()
-    // uncommitted edit to a file the update changes, a local commit, a branch open in a worktree
+    // uncommitted edit to a file the update changes, a local commit, a worktree with work in it
     writeFileSync(join(t.local, "main.txt"), "my edit")
     t.git(t.local, "switch", "-q", "diverged")
     t.commit(t.local, "mine.txt", "local work")
     t.git(t.local, "switch", "-q", "main")
     // the worktree sits where the config's glob also matches it: it must not be synced twice
     t.git(t.local, "worktree", "add", "-q", join(t.code, "wt"), "in-worktree")
+    writeFileSync(join(t.code, "wt", "a.txt"), "agent edit")
     t.advance("main", "diverged", "in-worktree")
     const before = ["main", "diverged", "in-worktree"].map((b) => t.tip(t.local, b))
 
@@ -90,11 +91,33 @@ describe("repo-sync.sh", () => {
 
     expect(["main", "diverged", "in-worktree"].map((b) => t.tip(t.local, b))).toEqual(before)
     expect(readFileSync(join(t.local, "main.txt"), "utf8")).toBe("my edit")
+    expect(readFileSync(join(t.code, "wt", "a.txt"), "utf8")).toBe("agent edit")
     const skips = t.log().split("\n").filter((l) => l.includes(" SKIP "))
     expect(skips).toHaveLength(3)
     expect(skips.join("\n")).toMatch(/ main: uncommitted changes in the way: main\.txt/)
     expect(skips.join("\n")).toMatch(/ diverged: 1 local commit\(s\)/)
     expect(skips.join("\n")).toMatch(/ in-worktree: checked out in another worktree/)
+  })
+
+  it("fast-forwards a linked worktree that only mirrors its remote branch, and no other", () => {
+    const t = setup()
+    // "mirror" has the remote branch of its own name open, with nothing but an untracked file;
+    // "task" is how an agent's worktree looks: a branch of its own that follows another one.
+    const mirror = join(t.root, "mirror")
+    t.git(t.local, "worktree", "add", "-q", mirror, "in-worktree")
+    writeFileSync(join(mirror, "notes.txt"), "untracked")
+    const task = join(t.root, "task")
+    t.git(t.local, "worktree", "add", "-q", "--track", "-b", "task", task, "origin/feature")
+    t.advance("in-worktree", "feature")
+    const before = t.tip(t.local, "task")
+
+    t.sync()
+
+    expect(t.tip(t.local, "in-worktree")).toBe(t.tip(t.local, "origin/in-worktree"))
+    expect(readFileSync(join(mirror, "in-worktree.txt"), "utf8")).toBe("new")
+    expect(readFileSync(join(mirror, "notes.txt"), "utf8")).toBe("untracked")
+    expect(t.tip(t.local, "task")).toBe(before)
+    expect(t.log()).toMatch(/ SKIP .* task: checked out in another worktree/)
   })
 
   it("brings in a new push on the next quick run, and retries a skip on the next full pass", () => {
