@@ -433,7 +433,7 @@ Valem para todo repositório em que o Nadai trabalha com agentes (Claude e Codex
 - [`docs/convencoes/testes.md`](docs/convencoes/testes.md): que testes entram, o estado com vários eventos num teste em tabela, e só o que o CI roda.
 - [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história.
 
-Elas chegam aos agentes pelas instruções globais do Nadai (`~/.claude/CLAUDE.md`, que o Codex lê como `~/.codex/AGENTS.md`), iguais no MacBook, no mini e na VPS. O `CLAUDE.md` de um repositório não copia o texto: só registra uma exceção daquele projeto, quando houver.
+Elas chegam aos agentes pelas instruções globais do Nadai (`~/.claude/CLAUDE.md`, que o Codex lê como `~/.codex/AGENTS.md`). O `CLAUDE.md` de um repositório não copia o texto: só registra uma exceção daquele projeto, quando houver.
 
 ## Desenvolvimento
 
