@@ -426,6 +426,19 @@ scripts/repo-sync.sh uninstall
 
 A lista de repos fica fora deste repo, em `~/.config/repo-sync/repos` (ou `REPO_SYNC_CONFIG`): um caminho ou glob por linha, `#` para comentário. Só contam raízes de clone (pasta com `.git`), então um glob como `~/code/*/*` pega clones novos sozinho. O log fica em `~/Library/Logs/repo-sync.log` no macOS (ou `REPO_SYNC_LOG`) e registra cada avanço e cada pulo ou falha uma vez, até mudar. Com `REPO_SYNC_NOTIFY=1` no `install`, cada pulo ou falha nova também vira notificação do macOS.
 
+## Convenções de código
+
+Valem para todo repositório que usa este CI, e para quem escreve código nele, pessoa ou agente:
+
+- [`docs/convencoes/testes.md`](docs/convencoes/testes.md): que testes entram, o estado com vários eventos num teste em tabela, e só o que o CI roda.
+- [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história.
+
+Para adotar, o `CLAUDE.md` do repositório aponta para elas numa linha, e não copia o texto:
+
+```md
+- Before writing or changing a test or a code comment, read `docs/convencoes/testes.md` and `docs/convencoes/comentarios.md` in `eunadai/ci` (`gh api repos/eunadai/ci/contents/docs/convencoes/testes.md --jq .content | base64 -d`). They override any local copy.
+```
+
 ## Desenvolvimento
 
 ```sh
