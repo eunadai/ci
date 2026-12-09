@@ -428,16 +428,12 @@ A lista de repos fica fora deste repo, em `~/.config/repo-sync/repos` (ou `REPO_
 
 ## Convenções de código
 
-Valem para todo repositório que usa este CI, e para quem escreve código nele, pessoa ou agente:
+Valem para todo repositório em que o Nadai trabalha com agentes (Claude e Codex), use ele este CI ou não:
 
 - [`docs/convencoes/testes.md`](docs/convencoes/testes.md): que testes entram, o estado com vários eventos num teste em tabela, e só o que o CI roda.
 - [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história.
 
-Para adotar, o `CLAUDE.md` do repositório aponta para elas numa linha, e não copia o texto:
-
-```md
-- Before writing or changing a test or a code comment, read `docs/convencoes/testes.md` and `docs/convencoes/comentarios.md` in `eunadai/ci` (`gh api repos/eunadai/ci/contents/docs/convencoes/testes.md --jq .content | base64 -d`). They override any local copy.
-```
+Elas chegam aos agentes pelas instruções globais do Nadai (`~/.claude/CLAUDE.md`, que o Codex lê como `~/.codex/AGENTS.md`), iguais no MacBook, no mini e na VPS. O `CLAUDE.md` de um repositório não copia o texto: só registra uma exceção daquele projeto, quando houver.
 
 ## Desenvolvimento
 
