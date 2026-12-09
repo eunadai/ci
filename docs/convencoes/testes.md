@@ -14,6 +14,16 @@ A pergunta de todo teste: **quando ele falha, alguém acha um bug ou só atualiz
 
 **Não entra: teste que fixa a implementação.** Ler a configuração interna de um componente, props de estilo, chaves de token ou a árvore renderizada, ou comparar linha a linha com um protótipo. Ele quebra a cada mudança visual e não acha bug. O que a pessoa sente (o que um toque faz, o que o leitor de tela anuncia, o que fica desligado) é regra pura ou contrato, e fica.
 
+O que cada tipo de repositório costuma ter:
+
+| Repositório | Tem | Costuma pular |
+|---|---|---|
+| Biblioteca, workflow reutilizável, CLI, servidor MCP | regra pura, contrato, uma integração por borda | fumaça além de um run |
+| App mobile ou web | regra pura, invariante, fumaça; teste de componente só para comportamento e acessibilidade | teste de implementação, invariante por arquivo |
+| API | integração por endpoint, regra pura | mocks das próprias camadas |
+| Site estático | build, checagem de links; diff visual se a aparência importa | teste unitário de markup |
+| Scripts e ferramentas | os casos que destroem ou pulam algo em silêncio | o caminho feliz de uma linha só |
+
 ## Estado com vários eventos
 
 - Estado que mais de um evento muda (resposta do servidor, toque, troca de conta, resposta atrasada) vive numa função pura `(estado, evento) → estado`, num lugar só.
