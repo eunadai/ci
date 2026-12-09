@@ -431,7 +431,7 @@ A lista de repos fica fora deste repo, em `~/.config/repo-sync/repos` (ou `REPO_
 Valem para todo repositório que usa este CI, e para quem escreve código nele, pessoa ou agente:
 
 - [`docs/convencoes/testes.md`](docs/convencoes/testes.md): que testes entram, o estado com vários eventos num teste em tabela, e só o que o CI roda.
-- [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário diz o que o código faz, em até 3 linhas, sem contar a história.
+- [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história.
 
 Para adotar, o `CLAUDE.md` do repositório aponta para elas numa linha, e não copia o texto:
 
