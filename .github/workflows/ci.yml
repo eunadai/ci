@@ -116,6 +116,18 @@ jobs:
     with:
       ci-ref: ${{ github.event.pull_request.head.sha }}
 
+  # End-to-end test of comments.yml on this repo's own PRs, warn-only, with the bundle from the commit
+  # under test. Older comments here are longer than the rule allows; only the ones a PR touches count.
+  comments:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      statuses: write
+    uses: ./.github/workflows/comments.yml # zizmor: ignore[self-repository]
+    with:
+      block: false
+      ci-ref: ${{ github.event.pull_request.head.sha }}
+
   # End-to-end test of portao.yml on this repo's own PRs, with the bundle from the commit under test.
   # This repo has no .github/portao.json, so the verdict is "nenhuma regra ligada".
   portao:

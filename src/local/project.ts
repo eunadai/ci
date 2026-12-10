@@ -11,6 +11,8 @@ export const PROJECT_KEY = "localChecks"
 const ProjectConfig = Schema.Struct({
   // As the caller's `block: true`: a new Portuguese identifier fails the check, and so the push.
   block: Schema.optionalKey(Schema.Boolean),
+  // Runs the comments check in the pre-push, where a finding then blocks the push.
+  comments: Schema.optionalKey(Schema.Boolean),
   // Folders where `local-checks install` does nothing (a tool's own install of the repo, for
   // example). `~` is the home folder; `$NAME` is an environment variable, and the entry is dropped
   // when the variable is not set.
