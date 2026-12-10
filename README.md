@@ -1,6 +1,6 @@
 # ci
 
-Portão de PR, CI, checagem de segurança e de identificadores em inglês reutilizáveis para os projetos do Nadai.
+Portão de PR, CI e checagens de segurança, de identificadores em inglês e de comentários, reutilizáveis para os projetos do Nadai.
 
 O portão roda nas máquinas do GitHub, responde em segundos e escreve o motivo **no próprio PR**: o número, o limite e o que fazer. Ele também grava o commit status `portao` no head do PR, que é o contexto que um ruleset pode exigir.
 
@@ -72,7 +72,7 @@ Um disparo manual precisa rodar no branch padrão, onde o environment deixa: `gh
 
 ## Regras (`.github/portao.json`)
 
-Nenhuma regra fica ligada sem config. O arquivo é lido do **branch base** do PR. Por isso, mudar o config num PR só vale depois do merge, e o PR não consegue afrouxar o próprio portão. Um PR que mexe no `portao.json`, no `identifiers.json` ou em qualquer arquivo de `.github/workflows/` recebe um aviso de "olho humano" no comentário: qualquer workflow pode gravar o status `portao`. Para que só o portão consiga, veja "Status que só o portão grava".
+Nenhuma regra fica ligada sem config. O arquivo é lido do **branch base** do PR. Por isso, mudar o config num PR só vale depois do merge, e o PR não consegue afrouxar o próprio portão. Um PR que mexe no `portao.json`, no `identifiers.json`, no `comments.json` ou em qualquer arquivo de `.github/workflows/` recebe um aviso de "olho humano" no comentário: qualquer workflow pode gravar o status `portao`. Para que só o portão consiga, veja "Status que só o portão grava".
 
 | Campo | O que faz |
 |---|---|
@@ -325,9 +325,79 @@ Opcional, e lido do **branch base** do PR: um PR não consegue liberar as própr
 
 O cspell (10.4.0) e o dicionário pt-BR são fixos pelo `dist/identifiers/package-lock.json`, com hash de integridade, e sobem por PR aqui. Um run de PR leva poucos segundos depois da instalação.
 
+## Comentários (`comments.yml`)
+
+Confere as duas partes mecânicas da regra de [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md) nos comentários que um PR **adiciona ou muda**, em JS, TS e Python (`.ts .tsx .mts .cts .js .jsx .mjs .cjs .py .pyi`). Um comentário conta quando uma das linhas dele é uma linha adicionada do diff (do merge base ao head); comentário velho que ninguém tocou nunca reprova. Duas regras:
+
+- **Bloco longo:** um bloco com mais de 3 linhas de texto. Bloco é uma sequência de comentários em linhas seguidas (várias linhas `//` ou `#` seguidas são um bloco). Num `/* */` ou `/** */`, a linha que só tem o delimitador (`/*`, `/**` ou `*/`) não conta, e toda linha com texto conta, inclusive `/** texto` e `texto */`: passam até 3 linhas de texto, em qualquer formato. Um comentário depois de código na mesma linha é um bloco sozinho. Se o PR muda uma linha de um bloco, o bloco inteiro é julgado.
+- **História:** numa linha de comentário adicionada, um ticket (só com `ticketPrefixes` no config: `PES-123`), um PR (`PR #12`, `PR 12`, `PR 1c`, `pull request 7`, `(#123)`, `#45`), um commit (7 a 40 caracteres hex minúsculos, com letra e número), uma data (`2026-12-10`, `10/12/2026`, `em 10/12`, `3 de dezembro de 2026`, `December 3, 2026`) ou um nome de agente (`Claude`, `Codex`, `ChatGPT`, `Copilot`, `OpenBot`). Cada achado diz o arquivo, a linha, a regra e o trecho.
+
+Os comentários vêm de um parser de verdade, não de regex: o Babel (`@babel/parser`, empacotado no `dist/`) para JS e TS, e o `tokenize` do próprio Python (`python3`, que já vem no `ubuntu-latest`) para Python. Um `//` dentro de string, regex ou template, um `#` dentro de string e as docstrings nunca contam como comentário.
+
+O que nunca é julgado:
+
+- **diretivas de ferramenta e comentários mágicos:** `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `@ts-check`, `eslint-disable*`, `eslint-enable`, `/* eslint … */`, `/* global … */`, `prettier-ignore`, `istanbul`/`v8`/`c8 ignore`, `biome-ignore`, `///` com `<reference`, `#__PURE__`, `@jsx…`, `webpack…:`, `sourceMappingURL`, `@vitest-environment`, `@jest-environment`, `@refresh`, `@flow`, `@format`; em Python, o shebang, a linha de encoding, `# type:`, `# noqa`, `# pragma:`, `# fmt: off/on/skip`, `# isort:`, `# pylint:`, `# mypy:`, `# pyright:`, `# ruff:`. Uma diretiva não conta como linha do bloco;
+- **cabeçalhos de licença** (`@license`, `@preserve`, `/*!` e o bloco antes do código com copyright ou licença) e **arquivos gerados** (`@generated` nas 10 primeiras linhas);
+- **o JSDoc que tipa um arquivo `.js`** (`@type {…}`, `@param {…}`, `@returns {…}`, `@typedef {…}` e afins): o `checkJs` lê como código;
+- **os caminhos padrão:** os mesmos do `identifiers` (docs, markdown, lockfiles, `dist/`, gerados, i18n e afins), mais `**/migrations/**`, `**/__snapshots__/**`, `*.snap`, `*.d.ts`, `vendor/` e `node_modules/`.
+
+Não há marcador para pular um comentário na linha. Um arquivo que o parser não consegue ler vira aviso, sem mudar o veredito.
+
+**O limite:** o check não julga se o comentário explica um porquê ou repete o código, nem acha nome de pessoa. Isso continua com a revisão.
+
+O resultado vai para o summary, para anotações nas linhas e para o commit status **`comments`** no head do PR. Ao contrário do `identifiers`, ele **bloqueia por padrão**: um achado, ou o check que não rodou (config inválido, `python3` ausente), dá `failure`. Com `block: false`, só avisa.
+
+Criar `.github/workflows/comments.yml` no projeto:
+
+```yaml
+name: Comentários
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+concurrency:
+  group: comments-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  comments:
+    permissions:
+      contents: read
+      statuses: write
+    uses: eunadai/ci/.github/workflows/comments.yml@v1
+    # with:
+    #   block: false
+```
+
+Para exigir num ruleset, exija o contexto **`comments`** (o commit status).
+
+| Input | Padrão | O que faz |
+|---|---|---|
+| `block` | `true` | `true`: um achado (ou o check que não rodou) reprova. `false`: os achados só avisam. |
+| `ci-ref` | `v1` | A ref deste repo de onde vem o `dist/comments.mjs`. |
+| `timeout` | `5` | Minutos do job. |
+
+### Tickets e caminhos do projeto (`.github/comments.json`)
+
+Opcional, e lido do **branch base** do PR: um PR não consegue se liberar. O portão marca para olho humano o PR que mexe nele.
+
+```json
+{
+  "ticketPrefixes": ["PES"],
+  "ignore": ["legacy/**"]
+}
+```
+
+| Campo | O que faz |
+|---|---|
+| `ticketPrefixes` | Os prefixos da regra de ticket (letras e números, com maiúsculas e minúsculas como no ticket): `PES` acha `PES-123`, nunca `pes-123`. Sem o campo, não há regra de ticket: um `[A-Z]+-\d+` genérico pegaria `UTF-8`, `SHA-256` e `ISO-8601`. |
+| `ignore` | Globs que não são conferidos, somados ao padrão. |
+
+Para pegar o achado antes do push, veja [Checks locais](#checks-locais-antes-do-push-local-checks).
+
 ## Checks locais, antes do push (`local-checks`)
 
-O `identifiers` e a contagem do portão também rodam no clone, sem token do GitHub e sem rede. O `local-checks` compara a branch com a base do mesmo jeito que as Actions comparam o PR: do merge base ao head, com o `.github/identifiers.json` e o `.github/portao.json` lidos da base. Ele imprime o mesmo summary que a Action escreveria e sai com `1` quando um check reprova. Assim o erro aparece antes do push, e não depois de mais uma volta de CI.
+O `identifiers`, o `comments` e a contagem do portão também rodam no clone, sem token do GitHub e sem rede. O `local-checks` compara a branch com a base do mesmo jeito que as Actions comparam o PR: do merge base ao head, com o `.github/identifiers.json`, o `.github/comments.json` e o `.github/portao.json` lidos da base. Ele imprime o mesmo summary que a Action escreveria e sai com `1` quando um check reprova. Assim o erro aparece antes do push, e não depois de mais uma volta de CI.
 
 Ligar num repo, no `package.json` (npm ou pnpm):
 
@@ -360,7 +430,8 @@ O install nunca quebra: ele sai com `0` e não faz nada no CI (`CI` definido), f
 O pre-push lê as refs que o git manda e confere **cada branch enviada**, pelo commit enviado e não pelo `HEAD` do checkout: `git push`, `git push origin HEAD:refs/heads/x`, um sha direto e outra branch dão o mesmo resultado que a Action daria no PR. A remoção de branch e as tags passam direto. Um checkout sem o bin (um worktree sem install), um worktree com um bin de antes da v1.11 (que não conhece o `pre-push`; o hook é um só para todos os worktrees do clone) e um clone sem o cspell passam com aviso: no bin antigo, o aviso diz para rodar o install. Só esse erro libera o push; qualquer outra falha do bin continua barrando. O push é barrado quando um check reprova:
 
 - **o portão:** a contagem passa do limite. Num PR com a label `aprovado-nadai`, que daqui não dá para ver, envie com `LOCAL_CHECKS_SKIP_SIZE=1 git push`: só a contagem é pulada, o identifiers continua;
-- **o identifiers:** um identificador novo em português, quando o repo usa `block: true` no caller e diz o mesmo aqui (`"block": true`, abaixo). Sem isso, ele só avisa, como a Action.
+- **o identifiers:** um identificador novo em português, quando o repo usa `block: true` no caller e diz o mesmo aqui (`"block": true`, abaixo). Sem isso, ele só avisa, como a Action;
+- **o comments:** um achado nos comentários, só quando o repo ligou o check aqui (`"comments": true`, abaixo). Sem a chave, o pre-push não roda o comments e fica como antes.
 
 `git push --no-verify` pula o hook inteiro.
 
@@ -370,6 +441,7 @@ O que é do repo fica na chave `localChecks` do `package.json`, opcional:
 {
   "localChecks": {
     "block": true,
+    "comments": true,
     "skipInstallIn": ["~/.canvas", "$CANVAS_ORIGEM", "$CANVAS_FERRAMENTA"]
   }
 }
@@ -378,13 +450,15 @@ O que é do repo fica na chave `localChecks` do `package.json`, opcional:
 | Campo | O que faz |
 |---|---|
 | `block` | O identifiers reprova num achado, no pre-push e no `local-checks` sem `--block`. Use quando o caller do repo tem `block: true`. |
+| `comments` | O pre-push roda o comments, e um achado barra o push, como o `block: true` padrão do caller. No `local-checks` sem check, o comments reprova só com a chave; sem ela, só avisa. |
 | `skipInstallIn` | Pastas onde o install não faz nada, como a instalação que uma ferramenta faz de si mesma. `~` é a home; `$NOME` é uma variável de ambiente, e a entrada é ignorada quando a variável não existe. Uma subpasta de uma delas também conta. |
 
 Para rodar à mão ou no lint, um script como `"check:ci": "local-checks"` (`"lint": "eslint . && npm run check:ci"`).
 
 ```sh
-local-checks                       # os dois checks, contra origin/HEAD (ou origin/main)
+local-checks                       # os três checks, contra origin/HEAD (ou origin/main)
 local-checks identifiers --block   # só o identifiers, reprovando como o block: true do caller
+local-checks comments              # só o comments, que assim reprova sempre, como o caller padrão
 local-checks portao --base origin/develop
 local-checks setup                 # instala o cspell (o install já faz isso)
 local-checks --help
@@ -392,7 +466,7 @@ local-checks --help
 
 | Opção | Padrão | O que faz |
 |---|---|---|
-| `identifiers`, `portao` | os dois | Quais checks rodar. |
+| `identifiers`, `portao`, `comments` | os três | Quais checks rodar. O `comments` pedido pelo nome reprova num achado. |
 | `--base <ref>` | `origin/HEAD`, ou `origin/main` | A base do PR. |
 | `--head <ref>` | `HEAD` | O que vai para o PR. |
 | `--block` | desligado (ou `localChecks.block`) | O `identifiers` reprova num achado. Use se o caller do repo tem `block: true`. |
@@ -431,7 +505,7 @@ A lista de repos fica fora deste repo, em `~/.config/repo-sync/repos` (ou `REPO_
 Valem para todo repositório em que o Nadai trabalha com agentes (Claude e Codex), use ele este CI ou não:
 
 - [`docs/convencoes/testes.md`](docs/convencoes/testes.md): que testes entram, o estado com vários eventos num teste em tabela, e só o que o CI roda.
-- [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história.
+- [`docs/convencoes/comentarios.md`](docs/convencoes/comentarios.md): comentário só quando for mesmo necessário, em até 3 linhas, sem contar a história. O tamanho e a história são conferidos pelo [`comments.yml`](#comentários-commentsyml).
 
 Elas chegam aos agentes pelas instruções globais do Nadai (`~/.claude/CLAUDE.md`, que o Codex lê como `~/.codex/AGENTS.md`). O `CLAUDE.md` de um repositório não copia o texto: só registra uma exceção daquele projeto, quando houver.
 
@@ -441,7 +515,7 @@ Elas chegam aos agentes pelas instruções globais do Nadai (`~/.claude/CLAUDE.m
 npm ci
 npm test            # vitest + @effect/vitest
 npm run typecheck
-npm run build       # gera dist/portao.mjs, dist/seguranca.mjs, dist/identifiers.mjs e dist/local-checks.mjs (commitados)
+npm run build       # gera dist/portao.mjs, dist/seguranca.mjs, dist/identifiers.mjs, dist/comments.mjs e dist/local-checks.mjs (commitados)
 ```
 
 O `dist/` é commitado, e o CI falha se ele estiver desatualizado em relação a `src/`.

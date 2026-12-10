@@ -62,5 +62,5 @@ export const SEMPRE_CONTA: ReadonlyArray<string> = ["**/package.json", "**/tscon
 
 // A PR that touches these needs a human's eye: the config changes the gate, any workflow can write
 // the «portao» status (in a personal account nothing stops a workflow added by the PR), and the
-// identifiers allowlist lets words through (the identifiers check skips that file).
-export const ARQUIVOS_SENSIVEIS: ReadonlyArray<string> = [".github/portao.json", ".github/identifiers.json", ".github/workflows/**"]
+// identifiers and comments configs let words and paths through once merged.
+export const ARQUIVOS_SENSIVEIS: ReadonlyArray<string> = [".github/portao.json", ".github/identifiers.json", ".github/comments.json", ".github/workflows/**"]

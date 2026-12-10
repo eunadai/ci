@@ -200,6 +200,25 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
     expect(p.push("big:refs/heads/big2", { LOCAL_CHECKS_SKIP_SIZE: "0" }).status).not.toBe(0)
   })
 
+  // Contract: without `localChecks.comments`, the pre-push prints and blocks exactly as before.
+  it("o comments só roda no pre-push com localChecks.comments, e aí um achado barra", () => {
+    const p = wired()
+    p.git("switch", "-q", "-c", "long", "main")
+    writeFileSync(join(p.work, "src-long.ts"), "// a\n// b\n// c\n// d\nx()\n")
+    p.git("add", "-A")
+    p.git("commit", "-q", "-m", "long")
+    const off = p.push("long")
+    expect(off.status).toBe(0)
+    expect(off.out).not.toContain("Comentários")
+
+    const pkg = JSON.parse(readFileSync(join(p.work, "package.json"), "utf8")) as Record<string, unknown>
+    writeFileSync(join(p.work, "package.json"), JSON.stringify({ ...pkg, localChecks: { comments: true } }))
+    const on = p.push("long:refs/heads/long-on")
+    expect(on.status).not.toBe(0)
+    expect(on.out).toContain("❌ **Comentários:** 1 achado nos comentários novos.")
+    expect(p.onRemote("long-on")).toBe(false)
+  })
+
   it("num checkout sem o bin, avisa e deixa passar", () => {
     const p = wired()
     rmSync(join(p.binDir, "local-checks"))

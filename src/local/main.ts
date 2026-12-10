@@ -1,9 +1,6 @@
-// Entry point of dist/local-checks.mjs (the package's `local-checks` bin): the identifiers check and
-// the gate's count on the local clone, before the push, with no token and no network. It compares the
-// head with the base the way the Actions compare a PR, reads each config from the base, and prints the
-// summary the Action would write. Exit 1 when a check fails or could not run (no cspell), 2 on a bad
-// argument or a ref this clone does not have. `install` and `pre-push` are what a project's `prepare`
-// script and git's hook call (install.ts, push.ts).
+// Entry point of dist/local-checks.mjs (the `local-checks` bin): the identifiers, comments and gate checks on the
+// clone, judged as the Actions judge the PR, with no token or network. Exit 1 when a check fails or did not run,
+// 2 on a bad argument or a missing ref. `install` and `pre-push` serve the `prepare` script and the hook.
 import { Effect } from "effect"
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
@@ -15,6 +12,9 @@ import { summary as gateSummary } from "../relatorio.js"
 import { cspellBin, fromCheckout, gitAt } from "../identifiers/checkout.js"
 import { result } from "../identifiers/program.js"
 import { passed, summary as identifiersSummary } from "../identifiers/report.js"
+import { fromCheckout as commentsCheckout } from "../comments/checkout.js"
+import { result as commentsResult } from "../comments/program.js"
+import { passed as commentsPassed, summary as commentsSummary } from "../comments/report.js"
 import { localGate } from "./gate.js"
 import { install } from "./install.js"
 import { PROJECT_KEY, readProjectConfig } from "./project.js"
@@ -23,12 +23,12 @@ import { branchesToCheck } from "./push.js"
 const SKIP_SIZE = "LOCAL_CHECKS_SKIP_SIZE"
 
 const USAGE = [
-  "uso: local-checks [identifiers] [portao] [--base <ref>] [--head <ref>] [--block]",
+  "uso: local-checks [identifiers] [portao] [comments] [--base <ref>] [--head <ref>] [--block]",
   "     local-checks setup",
   "     local-checks install",
   "     local-checks pre-push <remoto> [<url>]   (lê as refs do stdin, como o git manda)",
   "",
-  "Sem check, roda os dois.",
+  `Sem check, roda os três; o comments só reprova com "${PROJECT_KEY}": { "comments": true } no package.json, e «local-checks comments» reprova sempre.`,
   "--base: a base do PR (padrão: origin/HEAD, ou origin/main).",
   "--head: o que vai para o PR (padrão: HEAD). O que não foi commitado não conta.",
   `--block: o identifiers reprova, como com o input block: true do caller (ou "${PROJECT_KEY}": { "block": true } no package.json).`,
@@ -36,9 +36,10 @@ const USAGE = [
   "install: o que o script prepare do projeto chama. Num clone de desenvolvimento, roda o setup e liga o pre-push;",
   "  no CI, fora da raiz de um work tree git ou numa pasta do skipInstallIn, não faz nada. Sai sempre com 0.",
   `pre-push: confere cada branch enviada. ${SKIP_SIZE}=1 pula a contagem do portão (PR com a label ${LABEL_APROVADO_PADRAO}).`,
+  `  O comments só roda no pre-push com "${PROJECT_KEY}": { "comments": true }, e aí um achado barra o push.`,
 ].join("\n")
 
-const CHECKS = ["identifiers", "portao"] as const
+const CHECKS = ["identifiers", "portao", "comments"] as const
 type Check = (typeof CHECKS)[number]
 
 // cspell lives next to this file, in dist/identifiers, as the Action installs it.
@@ -75,6 +76,8 @@ interface CheckOptions {
   readonly block: boolean
   // The pre-push lets the push through, with a warning, when cspell is not installed.
   readonly cspellOptional: boolean
+  // As the Action's default `block: true`: a comment finding fails.
+  readonly commentsBlock: boolean
 }
 
 const check = async (checks: ReadonlySet<Check>, baseRef: string, headRef: string, o: CheckOptions): Promise<number> => {
@@ -114,18 +117,34 @@ const check = async (checks: ReadonlySet<Check>, baseRef: string, headRef: strin
     }
     ok &&= r.ok
   }
+
+  if (checks.has("comments")) {
+    const r = await Effect.runPromise(commentsResult({
+      block: o.commentsBlock,
+      headSha: head,
+      fork: false,
+      runUrl: "",
+      ...commentsCheckout(base, head),
+      log: () => {},
+      appendSummary: () => {},
+    }))
+    console.log(commentsSummary(r))
+    ok &&= commentsPassed(r)
+  }
   return ok ? 0 : 1
 }
 
-// The hook's job: every branch on stdin, against the pushed remote's default branch.
-// `block` reads package.json, so a push with no branch (tags, deletions) never depends on it.
-const prePush = async (remote: string | undefined, block: () => boolean): Promise<number> => {
+// The hook's job: every branch on stdin, against the pushed remote's default branch. The comments
+// check runs only when the repo opted in. `block` and `comments` read package.json, so a push with no
+// branch (tags, deletions) never depends on it.
+const prePush = async (remote: string | undefined, block: () => boolean, comments: () => boolean): Promise<number> => {
   if (process.stdin.isTTY) throw new Usage("pre-push lê as refs do stdin, como o git manda num hook")
   const branches = branchesToCheck(readFileSync(0, "utf8"))
   if (branches.length === 0) return 0
   const blocking = block()
   const skipSize = process.env[SKIP_SIZE] === "1"
-  const checks = new Set<Check>(skipSize ? ["identifiers"] : CHECKS)
+  const checks = new Set<Check>(skipSize ? ["identifiers"] : ["identifiers", "portao"])
+  if (comments()) checks.add("comments")
   if (skipSize) console.log(`${SKIP_SIZE}: a contagem do portão foi pulada; o identifiers roda.\n`)
   let base = defaultBase()
   if (remote !== undefined) {
@@ -142,7 +161,7 @@ const prePush = async (remote: string | undefined, block: () => boolean): Promis
   let status = 0
   for (const b of branches) {
     console.log(`pre-push: ${b.branch} (${b.sha.slice(0, 7)})`)
-    status = Math.max(status, await check(checks, base, b.sha, { branch: b.branch, block: blocking, cspellOptional: true }))
+    status = Math.max(status, await check(checks, base, b.sha, { branch: b.branch, block: blocking, cspellOptional: true, commentsBlock: true }))
   }
   return status
 }
@@ -173,13 +192,15 @@ const main = async (): Promise<number> => {
   }
   process.chdir(git("rev-parse", "--show-toplevel"))
   const block = () => values.block || readProjectConfig(process.cwd()).block === true
-  if (positionals[0] === "pre-push" && positionals.length <= 3) return prePush(positionals[1], block)
+  const comments = () => readProjectConfig(process.cwd()).comments === true
+  if (positionals[0] === "pre-push" && positionals.length <= 3) return prePush(positionals[1], block, comments)
   const unknownArgs = positionals.filter((p) => !(CHECKS as ReadonlyArray<string>).includes(p))
   if (unknownArgs.length > 0) throw new Usage(`check desconhecido: ${unknownArgs.join(", ")}`)
   const checks = new Set<Check>(positionals.length === 0 ? CHECKS : (positionals as Array<Check>))
   const headRef = values.head ?? "HEAD"
   const branch = headRef === "HEAD" ? git("rev-parse", "--abbrev-ref", "HEAD") : headRef.replace(/^refs\/heads\//, "")
-  return check(checks, values.base ?? defaultBase(), headRef, { branch, block: block(), cspellOptional: false })
+  const commentsBlock = positionals.includes("comments") || comments()
+  return check(checks, values.base ?? defaultBase(), headRef, { branch, block: block(), cspellOptional: false, commentsBlock })
 }
 
 try {
