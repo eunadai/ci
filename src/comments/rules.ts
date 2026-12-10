@@ -161,6 +161,9 @@ export const history = (text: string, ticketPrefixes: ReadonlyArray<string>): Re
   return found.sort((a, b) => a.start - b.start).map((f) => [f.rule, f.text] as const)
 }
 
+// A line of a block comment with only `/*`, `/**` or `*/` on it: it holds no text, so it does not count.
+const DELIMITER_ONLY = /^\s*(?:\/\*+|\*+\/)\s*$/
+
 // The findings in one file's comments, given the lines the PR added or changed there.
 export const judge = (
   file: string,
@@ -174,9 +177,9 @@ export const judge = (
     if (isLicence(block)) continue
     const judged = block.filter((c) => !isDirective(c, language))
     const lines = judged.flatMap((c) => c.lines.map((text, i) => ({ line: c.line + i, text })))
-    const counted = new Set(lines.map((l) => l.line))
-    if (![...counted].some((l) => added.has(l))) continue
-    if (counted.size > MAX_LINES) out.push({ file, line: Math.min(...counted), rule: "long-block", match: `${counted.size} linhas` })
+    if (!lines.some((l) => added.has(l.line))) continue
+    const counted = new Set(lines.filter((l) => !DELIMITER_ONLY.test(l.text)).map((l) => l.line))
+    if (counted.size > MAX_LINES) out.push({ file, line: lines[0]!.line, rule: "long-block", match: `${counted.size} linhas` })
     for (const l of lines) {
       if (!added.has(l.line)) continue
       for (const [rule, match] of history(l.text, ticketPrefixes)) out.push({ file, line: l.line, rule, match })

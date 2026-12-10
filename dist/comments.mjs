@@ -28227,15 +28227,16 @@ var history = (text2, ticketPrefixes) => {
   }
   return found.sort((a, b) => a.start - b.start).map((f) => [f.rule, f.text]);
 };
+var DELIMITER_ONLY = /^\s*(?:\/\*+|\*+\/)\s*$/;
 var judge = (file2, language, comments, added, ticketPrefixes) => {
   const out = [];
   for (const block of blocks(comments)) {
     if (isLicence(block)) continue;
     const judged = block.filter((c) => !isDirective(c, language));
     const lines = judged.flatMap((c) => c.lines.map((text2, i) => ({ line: c.line + i, text: text2 })));
-    const counted = new Set(lines.map((l) => l.line));
-    if (![...counted].some((l) => added.has(l))) continue;
-    if (counted.size > MAX_LINES) out.push({ file: file2, line: Math.min(...counted), rule: "long-block", match: `${counted.size} linhas` });
+    if (!lines.some((l) => added.has(l.line))) continue;
+    const counted = new Set(lines.filter((l) => !DELIMITER_ONLY.test(l.text)).map((l) => l.line));
+    if (counted.size > MAX_LINES) out.push({ file: file2, line: lines[0].line, rule: "long-block", match: `${counted.size} linhas` });
     for (const l of lines) {
       if (!added.has(l.line)) continue;
       for (const [rule, match7] of history(l.text, ticketPrefixes)) out.push({ file: file2, line: l.line, rule, match: match7 });
