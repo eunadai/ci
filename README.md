@@ -193,6 +193,24 @@ jobs:
 
 Um run pulado por falta de mudança termina verde, e um run que falhou continua rodando nos dias seguintes até passar, comentando na mesma issue.
 
+## Medida semanal (`launchd/`)
+
+Toda sexta às 06:00, o mini mede o que o fluxo dos agentes produz e grava no ramo `measures`: um `AAAA-MM-DD.json` por semana e um `README.md` com a mudança desde a semana anterior. Roda no mini, e não no Actions, para ler os repositórios com o login do `gh` de lá, sem guardar token em segredo de CI. Os repositórios e os padrões ficam em [`measure.json`](measure.json).
+
+- **O que os agentes recebem:** o tamanho das regras, dos `AGENTS.md`, das skills e do workflow dos grupos, e quantos remendos datados há neles.
+- **Tickets assinados:** quantos ganharam `ok-eng` na semana, a mediana de palavras e quantos ditam testes em vez de dizer o resultado. Só mede se houver uma API key do Linear em `~/.measure/linear-key`.
+- **Repositórios:** teste por lógica, maior arquivo de teste, tamanho das instruções e, dos PRs mergeados na semana, o tempo do aberto ao merge, quantos foram refeitos depois de abertos e quantos têm mais que o dobro de teste que de lógica.
+
+Um item que falha vira uma linha «não deu para medir» e o resto segue. O script atualiza o próprio clone em `~/.measure/ci` a partir do `main` antes de medir. Instalar no mini:
+
+```sh
+git clone https://github.com/eunadai/ci.git ~/.measure/ci
+cp ~/.measure/ci/launchd/ai.nadai.measure-weekly.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.nadai.measure-weekly.plist
+```
+
+O log fica em `~/Library/Logs/measure-weekly.log`. Para rodar agora: `launchctl kickstart gui/$(id -u)/ai.nadai.measure-weekly`.
+
 ## Segurança (`seguranca.yml`)
 
 Roda três ferramentas de código aberto nas máquinas do GitHub (`ubuntu-latest`), sem code scanning:
