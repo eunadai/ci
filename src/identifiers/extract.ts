@@ -1,9 +1,5 @@
-// Pure: the identifiers a PR adds. It reads the unified diff (-U0), keeps only added lines, drops
-// comments and prose strings, and splits what is left into identifiers and their words. Comments and
-// prose follow each project's language rules, so they are never checked.
 import { casaAlgum } from "../glob.js"
 
-// An identifier the PR added, with where it first shows up.
 export interface Occurrence {
   readonly identifier: string
   readonly words: ReadonlyArray<string>
@@ -11,11 +7,9 @@ export interface Occurrence {
   readonly line: number
 }
 
-// The project's allowlist. It is read from the base, so a PR's own words only count after the merge.
 export const CONFIG_PATH = ".github/identifiers.json"
 
-// Never checked: prose, copy (i18n), lockfiles, generated and vendored files, and the allowlist itself,
-// whose words are data: a PR that adds words to it would otherwise flag those very words.
+// The allowlist is ignored too, or a PR that adds words to it would flag those very words.
 export const DEFAULT_IGNORE: ReadonlyArray<string> = [
   CONFIG_PATH,
   "docs/**",
@@ -31,32 +25,26 @@ export const DEFAULT_IGNORE: ReadonlyArray<string> = [
   "**/*.generated.*",
 ]
 
-// Words that are not English but have no natural translation: Brazilian domain terms.
 export const DEFAULT_WORDS: ReadonlyArray<string> = ["cpf", "cnpj", "cep", "pix", "boleto", "nfe", "nfse"]
 
-// cspell's own minimum: shorter words are never reported.
+// cspell never reports shorter words.
 export const MIN_WORD_LENGTH = 4
 
-// Where the base already has an identifier: the file that holds it.
 export interface BaseHit {
   readonly identifier: string
   readonly file: string
 }
 
-// The files the check skips: the defaults plus the project's globs.
 export const ignored = (ignore: ReadonlyArray<string>): ((path: string) => boolean) =>
   casaAlgum([...DEFAULT_IGNORE, ...ignore])
 
-// Never legacy, on top of the files the check skips: data files. A Bible text in XML or a SQLite
-// file holds common words thousands of times, so a grep there is slow and its hits are not code.
+// A grep over a big data file is slow, and its hits are not code.
 export const LEGACY_IGNORE: ReadonlyArray<string> = ["**/*.{xml,db}", "**/assets/db/**"]
 
-// The globs whose files never make an identifier legacy: the ones the check skips, plus data files.
 export const legacyIgnore = (ignore: ReadonlyArray<string>): ReadonlyArray<string> =>
   [...DEFAULT_IGNORE, ...ignore, ...LEGACY_IGNORE]
 
-// A glob with its `{a,b}` alternatives spelled out, as `globParaRegex` reads them: no nesting, and a
-// `{` with no `}` after it is literal. Git pathspecs have no braces.
+// Git pathspecs have no braces, so they are expanded here, exactly as `globParaRegex` reads them.
 export const expandBraces = (glob: string): ReadonlyArray<string> => {
   let out = [""]
   let alternatives: Array<string> | undefined
@@ -74,11 +62,9 @@ export const expandBraces = (glob: string): ReadonlyArray<string> => {
   return out
 }
 
-// Whether the check's glob can match a repo path: one that is relative and has no empty, `.` or `..`
-// folder and no NUL. The walk reads the glob as `globParaRegex` does, braces included. `*`, `?` and `**`
-// can stand for one plain character, which never hurts; the `**/` of `src**/` may match nothing, so it
-// is either nothing or a plain folder. `ends` holds what the path so far can end in; inside braces,
-// `before` is where each alternative starts and `alternatives` where the ones read so far end.
+// Whether the glob can match a relative path with no empty, `.` or `..` folder and no NUL.
+// `ends`: what the path so far can end in. Inside braces, `before` is where each alternative
+// starts and `alternatives` where the finished ones end.
 type End = "start" | "slash" | "dot" | "dots" | "name"
 const matchesSomePath = (glob: string): boolean => {
   let ends = new Set<End>(["start"])
@@ -117,21 +103,14 @@ const matchesSomePath = (glob: string): boolean => {
   return ends.has("name")
 }
 
-// The globs that ignore nothing, as written.
 export const deadGlobs = (globs: ReadonlyArray<string>): ReadonlyArray<string> =>
   [...new Set(globs)].filter((g) => !matchesSomePath(g))
 
 const escapeGlob = (s: string): string => s.replace(/[[\]\\]/g, "\\$&")
 
-// The globs as `git grep` exclude pathspecs. With `glob` magic, `*` and `?` stay inside one folder and
-// `**/`, `/**/` and a trailing `/**` cross folders, as in `globParaRegex`; `[`, `]` and `\` are literal
-// there, so they are escaped. A glob with no `*` or `?` names one file, but git would also take it as a
-// folder and exclude what is inside, so its last character is escaped (`lib` → `li\b`): git matches a
-// pathspec with an escape against the whole path only. A glob that is absolute, has an empty, `.` or
-// `..` folder, or has a NUL is left out: git would reject some, would read `a//b` as `a/b`, and a NUL
-// can't go in a process argument.
-// Excluding is only a shortcut: the hits are still filtered by `legacyIgnore`, and where git excludes
-// more, fewer names are legacy, never more.
+// Git also reads a literal pathspec as a folder; escaping its last character (`li\b`) makes it
+// match the whole path only. Globs git would reject or rewrite (`a//b`) are left out, which is
+// safe: excluding is only a shortcut, since the hits are still filtered by `legacyIgnore`.
 export const excludePathspecs = (globs: ReadonlyArray<string>): ReadonlyArray<string> =>
   [...new Set(globs.flatMap(expandBraces))]
     .filter((g) => !g.includes("\0") && !g.split("/").some((s) => s === "" || s === "." || s === ".."))
@@ -141,8 +120,7 @@ export const excludePathspecs = (globs: ReadonlyArray<string>): ReadonlyArray<st
       return `:(exclude,glob)${escapeGlob(chars.slice(0, -1).join(""))}\\${chars.at(-1)}`
     })
 
-// The hits of `git grep -o` run on `rev` without -h: lines of `<rev>:<path>:<identifier>`. The
-// identifier never holds a colon, so the last one splits it from a path that may hold some.
+// Lines are `<rev>:<path>:<identifier>`: the path may hold colons, the identifier never does.
 export const parseGrep = (output: string, rev: string): ReadonlyArray<BaseHit> =>
   output.split("\n").filter((l) => l.startsWith(`${rev}:`)).map((l) => {
     const rest = l.slice(rev.length + 1)
@@ -156,8 +134,7 @@ export interface AddedLine {
   readonly text: string
 }
 
-// The added lines of a `git diff -U0` and the files it creates. Inside a hunk, `old`/`new` count the
-// lines left, so an added line that starts with "++ " is never taken for the "+++ " header.
+// `old`/`new` count the lines left in a hunk, so an added line starting with "++ " is not a header.
 export const parseDiff = (diff: string): { readonly lines: ReadonlyArray<AddedLine>; readonly newFiles: ReadonlyArray<string> } => {
   const lines: Array<AddedLine> = []
   const newFiles: Array<string> = []
@@ -193,13 +170,11 @@ export const parseDiff = (diff: string): { readonly lines: ReadonlyArray<AddedLi
   return { lines, newFiles }
 }
 
-// The closing delimiter of a block comment (or docstring) still open at the end of a line, if any.
 type Block = "" | "*/" | "-->" | '"""' | "'''"
 
 const OPENERS: ReadonlyArray<readonly [string, Block]> = [["/*", "*/"], ["<!--", "-->"], ['"""', '"""'], ["'''", "'''"]]
 
-// One line without its comments and prose strings. A string with whitespace is prose (copy, a log
-// message) and goes; a string without whitespace is a key, a route or an event name, and stays.
+// A string with whitespace is prose; one without is a key, route or event name, and is checked.
 export const code = (text: string, block: Block): { readonly text: string; readonly block: Block } => {
   let out = ""
   let open = block
@@ -234,7 +209,6 @@ export const code = (text: string, block: Block): { readonly text: string; reado
   return { text: out, block: open }
 }
 
-// camelCase, PascalCase, snake_case, kebab-case and dot.case into lower-case words.
 export const splitWords = (identifier: string): ReadonlyArray<string> =>
   identifier
     .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
@@ -248,8 +222,6 @@ const YAML_PROSE = /^(\s*(?:-\s+)?[\w.-]+:\s+)(?![|>"'])(.*\s.*)$/
 
 const YAML_LABEL = /^(\s*(?:-\s+)?(?:name|title|description|summary):\s+)(?![|>]).*$/
 
-// An unquoted YAML value with whitespace is prose, like a string with whitespace, and goes. So does
-// the value of a label key (name, title, description): it is text a person reads.
 export const yamlCode = (text: string): string =>
   text
     .replace(YAML_LABEL, "$1")
@@ -257,8 +229,6 @@ export const yamlCode = (text: string): string =>
 
 const IDENTIFIER = /[\p{L}_$][\p{L}\p{N}_$]*(?:-[\p{L}\p{N}_$]+)*/gu
 
-// The first occurrence of each identifier the PR adds, in its lines and in the names of the files it
-// creates. Files matching `ignore` (the defaults plus the project's) are skipped.
 export const occurrences = (diff: string, ignore: ReadonlyArray<string>): ReadonlyArray<Occurrence> => {
   const skip = ignored(ignore)
   const { lines, newFiles } = parseDiff(diff)
@@ -277,7 +247,6 @@ export const occurrences = (diff: string, ignore: ReadonlyArray<string>): Readon
   let block: Block = ""
   for (const l of lines) {
     if (skip(l.file)) continue
-    // A block comment only carries over between consecutive added lines of the same file.
     if (l.file !== file || l.line !== prev + 1) block = ""
     file = l.file
     prev = l.line
@@ -288,5 +257,4 @@ export const occurrences = (diff: string, ignore: ReadonlyArray<string>): Readon
   return [...seen.values()]
 }
 
-// Words allowed by the defaults and the project's config, compared without case or accents.
 export const normalize = (w: string): string => w.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()

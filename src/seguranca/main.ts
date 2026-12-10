@@ -1,5 +1,3 @@
-// Entry point of dist/seguranca.mjs, run by the last step of .github/workflows/seguranca.yml after
-// the tool steps wrote their reports and exit codes to $SAIDA.
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { appendFileSync, readFileSync } from "node:fs"

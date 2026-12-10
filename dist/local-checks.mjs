@@ -23732,10 +23732,8 @@ var Config = Schema_exports.Struct({
       limite: Schema_exports.Int.check(Schema_exports.isGreaterThan(0)),
       ignorar: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
       labelAprovado: Schema_exports.optionalKey(Schema_exports.String),
-      // GitHub logins allowed to release the limit with the label. Absent: only the repo owner.
-      // Needed when the repo belongs to an organization, whose login is never a label's actor.
+      // Needed in an organization's repo: the org is the owner, and it never applies a label.
       aprovadores: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.NonEmptyString).check(Schema_exports.isNonEmpty())),
-      // Which lines count toward the limit. Absent: added and deleted lines (CONTAR_PADRAO).
       contar: Schema_exports.optionalKey(Schema_exports.Literals(["adicionadas", "adicionadas-e-removidas"]))
     })
   ),
@@ -24245,7 +24243,6 @@ var fromCheckout = (base, head3, cspellDir2) => {
   return {
     diff: git2("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", mergeBase, head3),
     config: configOnBase.status === 0 ? configOnBase.stdout : void 0,
-    // Portuguese: unknown in English (with the software terms), then known in pt-BR.
     portuguese: (words) => unknown2(cspellDir2, "en.json", words).pipe(
       Effect_exports.flatMap(
         (notEnglish) => unknown2(cspellDir2, "pt-br.json", [...notEnglish]).pipe(
@@ -24328,18 +24325,14 @@ var DAY = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 var MONTH = String.raw`(?:0?[1-9]|1[0-2])`;
 var Q = String.raw`"'\x60«“‘`;
 var HISTORY = [
-  // `PR 1c` and `PR 2c2` name a PR of a stack.
   ["pr", new RegExp(String.raw`(?<![${Q}])(?:\bPR\s?#?\d+[a-z\d]*\b|\bpull request\s#?\d+\b)`, "gi")],
-  // `#123` as a whole token: not `a#1`, `&#123;`, `#!` or a colour (`#fff`, `#a1b2c3`, `#767676`, `#000`).
   ["pr", new RegExp(String.raw`(?<![\w&#/${Q}])(?<!PR\s?)#(?!(\d)\1{2,3}\b|\d{6}\b|\d{8}\b)\d+\b(?![\w-])`, "g")],
-  // 7 to 40 lowercase hex with a digit and a letter, as a whole token: not `#a1b2c3d`, not `0x…`.
   ["commit", new RegExp(String.raw`(?<![\w#.${Q}-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w.-])`, "g")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b`, "g")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b${DAY}/${MONTH}(?:/|,?\s+(?:de\s+)?)(?:19|20)\d{2}\b`, "g")],
   ["date", new RegExp(String.raw`\b(?:em|on)\s+${DAY}/${MONTH}\b`, "gi")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b\d{1,2}\s+de\s+(?:${MONTHS_PT})\s+de\s+\d{4}\b`, "gi")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b(?:${MONTHS_EN})\s+\d{1,2},\s+\d{4}\b`, "g")],
-  // A whole word: not a path or a file such as `CLAUDE.md` or `@anthropic-ai/claude-code`.
   ["agent", /(?<![\w@/.-])(?:claude|codex|chatgpt|copilot|openbot)(?![\w/-]|\.\w)/gi]
 ];
 var onCalendar = (match7) => {
@@ -39484,13 +39477,8 @@ import { homedir } from "node:os";
 import { join as join2, resolve as resolve3 } from "node:path";
 var PROJECT_KEY = "localChecks";
 var ProjectConfig = Schema_exports.Struct({
-  // As the caller's `block: true`: a new Portuguese identifier fails the check, and so the push.
   block: Schema_exports.optionalKey(Schema_exports.Boolean),
-  // Runs the comments check in the pre-push, where a finding then blocks the push.
   comments: Schema_exports.optionalKey(Schema_exports.Boolean),
-  // Folders where `local-checks install` does nothing (a tool's own install of the repo, for
-  // example). `~` is the home folder; `$NAME` is an environment variable, and the entry is dropped
-  // when the variable is not set.
   skipInstallIn: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String))
 });
 var readProjectConfig = (root) => {

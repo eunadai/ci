@@ -1,10 +1,5 @@
-# Reusable notice for a scheduled run: when the run failed it opens one issue (or comments on the one
-# already open for the same workflow) with the run link and the commits since the last green run;
-# when the run passed it closes that issue. The issue is found by a marker with the workflow file
-# name, so each scheduled workflow keeps at most one open issue. Call it after the checked jobs with
-# `if: always()` and pass their result: `success` closes, `failure` opens or comments, anything else
-# (cancelled, skipped) does nothing.
-# The caller grants: contents read, issues write.
+# Call it with `if: always()`: `success` closes the issue, `failure` opens or comments on it,
+# anything else does nothing. The caller grants: contents read, issues write.
 name: Aviso de falha do agendado
 
 on:

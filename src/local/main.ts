@@ -1,6 +1,3 @@
-// Entry point of dist/local-checks.mjs (the `local-checks` bin): the identifiers, comments and gate checks on the
-// clone, judged as the Actions judge the PR, with no token or network. Exit 1 when a check fails or did not run,
-// 2 on a bad argument or a missing ref. `install` and `pre-push` serve the `prepare` script and the hook.
 import { Effect } from "effect"
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
@@ -42,7 +39,7 @@ const USAGE = [
 const CHECKS = ["identifiers", "portao", "comments"] as const
 type Check = (typeof CHECKS)[number]
 
-// cspell lives next to this file, in dist/identifiers, as the Action installs it.
+// Relative to the bundle in dist/, not to this source file.
 const cspellDir = process.env.CSPELL_DIR || join(dirname(fileURLToPath(import.meta.url)), "identifiers")
 const setupHint = `rode uma vez «local-checks setup» (ou npm ci --prefix ${cspellDir})`
 
@@ -71,12 +68,9 @@ const setup = (): number => {
 }
 
 interface CheckOptions {
-  // The branch name the gate sees (for `isento`).
   readonly branch: string
   readonly block: boolean
-  // The pre-push lets the push through, with a warning, when cspell is not installed.
   readonly cspellOptional: boolean
-  // As the Action's default `block: true`: a comment finding fails.
   readonly commentsBlock: boolean
 }
 
@@ -134,9 +128,8 @@ const check = async (checks: ReadonlySet<Check>, baseRef: string, headRef: strin
   return ok ? 0 : 1
 }
 
-// The hook's job: every branch on stdin, against the pushed remote's default branch. The comments
-// check runs only when the repo opted in. `block` and `comments` read package.json, so a push with no
-// branch (tags, deletions) never depends on it.
+// `block` and `comments` are lazy because they read package.json: a push with no branch (tags,
+// deletions) must not depend on it.
 const prePush = async (remote: string | undefined, block: () => boolean, comments: () => boolean): Promise<number> => {
   if (process.stdin.isTTY) throw new Usage("pre-push lê as refs do stdin, como o git manda num hook")
   const branches = branchesToCheck(readFileSync(0, "utf8"))
@@ -182,7 +175,7 @@ const main = async (): Promise<number> => {
   }
   if (positionals.length === 1 && positionals[0] === "setup") return setup()
   if (positionals.length === 1 && positionals[0] === "install") {
-    // Whatever happens, an install never fails because of this.
+    // An install must never fail because of this.
     try {
       install({ cwd: process.cwd(), env: process.env, setup, log: (line) => console.error(line) })
     } catch (e) {

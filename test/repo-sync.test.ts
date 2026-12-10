@@ -1,5 +1,3 @@
-// Edge integration: scripts/repo-sync.sh against real git repositories in a temp folder. The cases
-// are the ones a sync script gets wrong silently: a branch left behind, or work in progress lost.
 import { describe, expect, it } from "@effect/vitest"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -32,7 +30,6 @@ const setup = () => {
     git(cwd, "commit", "-qm", `${file}: ${text}`)
   }
 
-  // origin with main and feature; "local" is the clone being synced; "upstream" pushes new work.
   const origin = join(root, "origin.git")
   git(root, "init", "-q", "--bare", "-b", "main", origin)
   const upstream = join(root, "upstream")
@@ -75,12 +72,11 @@ describe("repo-sync.sh", () => {
 
   it("leaves work in progress as it is and logs each skip once", () => {
     const t = setup()
-    // uncommitted edit to a file the update changes, a local commit, a worktree with work in it
     writeFileSync(join(t.local, "main.txt"), "my edit")
     t.git(t.local, "switch", "-q", "diverged")
     t.commit(t.local, "mine.txt", "local work")
     t.git(t.local, "switch", "-q", "main")
-    // the worktree sits where the config's glob also matches it: it must not be synced twice
+    // the config's glob also matches the worktree here: it must not be synced twice
     t.git(t.local, "worktree", "add", "-q", join(t.code, "wt"), "in-worktree")
     writeFileSync(join(t.code, "wt", "a.txt"), "agent edit")
     t.advance("main", "diverged", "in-worktree")
@@ -101,8 +97,6 @@ describe("repo-sync.sh", () => {
 
   it("fast-forwards a linked worktree that only mirrors its remote branch, and no other", () => {
     const t = setup()
-    // "mirror" has the remote branch of its own name open, with nothing but an untracked file;
-    // "task" is how an agent's worktree looks: a branch of its own that follows another one.
     const mirror = join(t.root, "mirror")
     t.git(t.local, "worktree", "add", "-q", mirror, "in-worktree")
     writeFileSync(join(mirror, "notes.txt"), "untracked")
@@ -139,12 +133,10 @@ describe("repo-sync.sh", () => {
 
   it("moves no branch through a worktree entry whose folder is no longer that worktree", () => {
     const t = setup()
-    // the worktree was deleted by hand and a plain folder took its place, inside the main checkout
     const gone = join(t.local, "gone")
     t.git(t.local, "worktree", "add", "-q", gone, "in-worktree")
     rmSync(gone, { recursive: true })
     mkdirSync(gone)
-    // and another clone took the place of a second one, with a branch of the same name open and behind
     const taken = join(t.root, "taken")
     t.git(t.local, "worktree", "add", "-q", taken, "feature")
     rmSync(taken, { recursive: true })
@@ -166,7 +158,7 @@ describe("repo-sync.sh", () => {
     const quick = { REPO_SYNC_FULL_EVERY: "3600" }
     t.sync(quick) // first run is a full pass and records where the remote points
     t.advance("feature")
-    execFileSync("bash", [script, "--dry-run"], { env: { ...t.env, ...quick } }) // must not hide the push
+    execFileSync("bash", [script, "--dry-run"], { env: { ...t.env, ...quick } })
     t.sync(quick)
     expect(t.tip(t.local, "feature")).toBe(t.tip(t.local, "origin/feature"))
 
@@ -176,7 +168,7 @@ describe("repo-sync.sh", () => {
     const behind = t.tip(t.local, "main")
     expect(behind).not.toBe(t.tip(t.local, "origin/main"))
     execFileSync("rm", [join(t.local, "main.txt")])
-    t.sync(quick) // remote unchanged: a quick run does not look again
+    t.sync(quick)
     expect(t.tip(t.local, "main")).toBe(behind)
     t.sync({ REPO_SYNC_FULL_EVERY: "0" })
     expect(t.tip(t.local, "main")).toBe(t.tip(t.local, "origin/main"))

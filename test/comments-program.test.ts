@@ -1,12 +1,9 @@
-// The comments workflow at its edge: the status, the annotations and the config from the base, with
-// a fake GitHub and the files handed in.
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { ErroApi, GitHub } from "../src/github.js"
 import { CheckError, type Environment, program } from "../src/comments/program.js"
 import { pythonComments } from "../src/comments/python.js"
 
-// Every file is new: the diff adds all its lines.
 const diff = (files: Record<string, string>) =>
   Object.entries(files).flatMap(([file, text]) => {
     const lines = text.split("\n")
@@ -63,7 +60,6 @@ describe("comments", () => {
     expect(t.status).toEqual([{ state: "success", description: "1 achado nos comentários novos (só aviso)" }])
   })
 
-  // Contract: the config is read from the base; its prefixes turn the ticket rule on, its globs add to the defaults.
   it("os prefixos e o ignore do config da base", async () => {
     const files = { "src/a.ts": "// PES-12\nx()", "legacy/b.ts": LONG }
     const t = setup()

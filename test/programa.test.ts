@@ -92,7 +92,6 @@ it.effect("dispatch compara o head com o commit do run", () => {
     const r = yield* programa(m.amb({ evento: "workflow_dispatch", payload: {}, prNumero: "7", sha: "outro", runRef: "refs/heads/feat/x" }))
     expect(r.ok).toBe(false)
     expect(m.log.join("\n")).toContain("O PR mudou depois do disparo")
-    // The failure goes on the commit the run was for, and the comment of the new head is left alone.
     expect(m.status.map((s) => [s.sha, s.estado])).toEqual([["outro", "failure"]])
     expect(m.comentarios).toEqual([])
   }).pipe(Effect.provide(m.layer))
@@ -178,7 +177,6 @@ it.effect("App sem token num disparo de head antigo: falha no sha pedido e não 
   }).pipe(Effect.provide(m.layer))
 })
 
-// Contract: with the App, a dispatch off the PR's base writes no status and no comment, with this copy.
 it.effect("dispatch com o App fora do branch base do PR: reprova sem gravar status nem comentário", () => {
   const m = montar({ pr: { ...PR, base: { ref: "frouxa", sha: "basesha" } } })
   return Effect.gen(function* () {
@@ -195,7 +193,6 @@ it.effect("dispatch com o App fora do branch base do PR: reprova sem gravar stat
   }).pipe(Effect.provide(m.layer))
 })
 
-// Contract: a dispatch without `sha` off the PR's branch writes no status and no comment, with this copy.
 it.effect("dispatch sem sha fora do branch do PR: pede o sha e não grava nada", () => {
   const m = montar()
   return Effect.gen(function* () {
@@ -211,8 +208,6 @@ it.effect("dispatch sem sha fora do branch do PR: pede o sha e não grava nada",
   }).pipe(Effect.provide(m.layer))
 })
 
-// Contract: with the App, a dispatch without `sha` needs the run's commit to be the head, even when a
-// fork's branch shares the base's name; it writes no status (never on top of main) and asks for the sha.
 it.effect("dispatch com o App sem sha, PR de fork cujo branch se chama main: pede o sha e não grava nada", () => {
   const m = montar({ pr: { ...PR, head: { ref: "main", sha: "headsha" } } })
   return Effect.gen(function* () {
@@ -229,7 +224,6 @@ it.effect("dispatch com o App sem sha, PR de fork cujo branch se chama main: ped
   }).pipe(Effect.provide(m.layer))
 })
 
-// A repo owned by an organization: the owner is the org, which is never the actor of a label event.
 const PR_COM_LABEL: PrDaApi = { ...PR, labels: [{ name: "aprovado-nadai" }] }
 const GRANDE = Effect.succeed([{ filename: "src/a.ts", additions: 900, deletions: 0 }])
 const configCom = (aprovadores?: ReadonlyArray<string>): Option.Option<Config> =>

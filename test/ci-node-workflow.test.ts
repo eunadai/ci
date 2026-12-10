@@ -7,7 +7,6 @@ import { stepScript } from "./workflow-step.js"
 
 const workflow = readFileSync(new URL("../.github/workflows/ci-node.yml", import.meta.url), "utf8")
 
-// Runs a step's `run: |` with bash -e in `cwd`, with the runner's files GitHub gives every step.
 const runStep = (stepName: string, cwd: string, env: Record<string, string>) => {
   const runnerTemp = mkdtempSync(join(tmpdir(), "ci-node-runner-"))
   const summaryFile = join(runnerTemp, "summary.md")
@@ -46,7 +45,6 @@ const gitEnv = {
   GIT_COMMITTER_EMAIL: "test@example.com",
 }
 
-// A repository with a base commit on main and a PR branch on top of it.
 const pullRequest = (change: (git: (...args: string[]) => string, write: (path: string, text: string) => void) => void) => {
   const root = mkdtempSync(join(tmpdir(), "ci-node-repo-"))
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, env: gitEnv, encoding: "utf8" }).trim()
@@ -76,7 +74,6 @@ const docsOnly = (root: string, base: string, head: string, fetchDepth = "0") =>
   })
 
 describe("ci-node.yml", () => {
-  // Contract: the warning callers see when a script name is not one of the fixed steps.
   it("um nome fora de typecheck, lint e test gera aviso e linha no summary", () => {
     const { stdout, summary } = runStep("Scripts", tmpdir(), { SCRIPTS: '["typecheck","build"]' })
     expect(stdout).toContain(
@@ -85,17 +82,13 @@ describe("ci-node.yml", () => {
     expect(summary).toContain("⚠️ script «build» não é um passo deste workflow (typecheck, lint, test), não roda aqui")
   })
 
-  // Contract: known names stay silent, so existing callers see no change.
   it("só nomes conhecidos: nenhum aviso", () => {
     const { stdout, summary } = runStep("Scripts", tmpdir(), { SCRIPTS: '["typecheck","lint","test"]' })
     expect(stdout).toBe("")
     expect(summary).toBe("")
   })
 
-  // Contract: every new input is off by default, and each step it adds or skips is guarded by it, so a
-  // caller that passes none of them runs the same steps as before.
   it("as entradas novas vêm desligadas e cada passo novo depende da sua", () => {
-    // The first `default:` after the input's key, under `on.workflow_call.inputs`.
     const defaultOf = (name: string) => {
       const start = workflow.indexOf(`\n      ${name}:\n`)
       expect(start, `entrada «${name}»`).toBeGreaterThan(-1)
@@ -112,11 +105,10 @@ describe("ci-node.yml", () => {
     expect(guard("Cache do npm")).toContain("inputs.npm-cache")
     expect(guard("Scripts do PR")).toContain("inputs.pr-scripts != '[]'")
     expect(guard("Status no commit")).toBe("        if: always() && inputs.status-context != ''")
-    // The job declares no permissions: a caller without status-context does not grant statuses: write.
+    // No `permissions` on the job, or every caller would have to grant statuses: write.
     expect(workflow).not.toMatch(/^ {4}permissions:/m)
   })
 
-  // Pure rule: what counts as a docs-only PR.
   describe("skip-docs", () => {
     it("PR só com docs/ e .md: pula, com linha no summary", () => {
       const pr = pullRequest((_, write) => {
@@ -163,7 +155,6 @@ describe("ci-node.yml", () => {
     })
   })
 
-  // Contract: pr-scripts run in order, with the PR's refs, and a missing or failing one stops the job.
   describe("pr-scripts", () => {
     const project = () => {
       const root = mkdtempSync(join(tmpdir(), "ci-node-pkg-"))
@@ -215,7 +206,6 @@ describe("ci-node.yml", () => {
     })
   })
 
-  // Edge integration: the status goes through the GitHub API, here a fake `gh` that records its arguments.
   it("status-context grava o commit status no sha recebido, com o estado e o link do run", () => {
     const bin = mkdtempSync(join(tmpdir(), "ci-node-gh-"))
     const argsFile = join(bin, "args.txt")
@@ -231,7 +221,6 @@ describe("ci-node.yml", () => {
       RUN_URL: "https://github.com/owner/repo/actions/runs/1",
     })
     expect(status).toBe(0)
-    // On a PR, the head (what a ruleset reads), not GITHUB_SHA, the merge commit; elsewhere GITHUB_SHA.
     expect(workflow).toContain("          SHA: ${{ github.event.pull_request.head.sha || github.sha }}\n")
     expect(readFileSync(argsFile, "utf8").split("\n")).toEqual([
       "api",

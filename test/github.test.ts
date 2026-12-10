@@ -134,7 +134,6 @@ it.effect("gravarStatus usa o contexto portao", () => {
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: a GET that answers 5xx every time is tried 3 times, 1 s and then 2 s apart, and the error is the last one.
 it.effect("GET com 500 em toda tentativa falha com a mensagem de sempre", () => {
   const { layer, chamadas } = comRotas({ "GET /repos/o/r/pulls/1": { status: 500, json: {} } })
   return Effect.gen(function* () {
@@ -158,7 +157,6 @@ const pr = {
   head: { ref: "h", sha: "s1" }, base: { ref: "main", sha: "base1" }, changed_files: 1,
 }
 
-// Edge integration: a transient 502 on a GET is retried after a wait, and the second answer is used.
 it.effect("GET com 502 e depois 200 tenta de novo e devolve o resultado", () => {
   let calls = 0
   const { layer, chamadas } = comRotas({
@@ -173,7 +171,6 @@ it.effect("GET com 502 e depois 200 tenta de novo e devolve o resultado", () => 
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: a write is never retried, so a 502 on a POST is not sent twice.
 it.effect("POST com 502 não tenta de novo", () => {
   const { layer, chamadas } = comRotas({ "POST /repos/o/r/statuses/abc": { status: 502, json: {} } })
   return Effect.gen(function* () {
@@ -185,7 +182,6 @@ it.effect("POST com 502 não tenta de novo", () => {
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: a 404 is an answer, not a transient failure.
 it.effect("GET com 404 não tenta de novo", () => {
   const { layer, chamadas } = comRotas({ "GET /repos/o/r/pulls/1": { status: 404, json: {} } })
   return Effect.gen(function* () {
@@ -270,7 +266,6 @@ it.effect("com tokenStatus, só o status vai com o token do App; o resto, com o 
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: a 403 on the config means the token lacks contents: read, and says so.
 it.effect("lerConfig com 403 no conteúdo diz qual permissão falta", () => {
   const { layer } = comRotas({
     "GET /repos/o/r/contents/.github/portao.json?ref=base1": { status: 403, json: {} },
@@ -283,7 +278,6 @@ it.effect("lerConfig com 403 no conteúdo diz qual permissão falta", () => {
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: the probe needs contents: read too, so a 403 on it is the missing permission.
 it.effect("lerConfig com 404 e sonda 403 diz qual permissão falta", () => {
   const { layer } = comRotas({
     "GET /repos/o/r/contents/.github/portao.json?ref=base1": { status: 404, json: {} },
@@ -297,7 +291,6 @@ it.effect("lerConfig com 404 e sonda 403 diz qual permissão falta", () => {
   }).pipe(Effect.provide(layer))
 })
 
-// Edge integration: only the bot's own comment is the pinned one; a marker pasted by someone else is ignored.
 it.effect("gravarComentario ignora o marcador num comentário de outro autor", () => {
   const { layer, chamadas } = comRotas({
     "GET /repos/o/r/issues/1/comments?per_page=100&page=1": {

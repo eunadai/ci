@@ -1,6 +1,3 @@
-// The gate's verdict on a local diff: the same `avaliar` the Action runs, fed from git instead of
-// the API. The Action reads the PR's files from the merge base to the head and the config from the
-// base; this reads both from the clone, with no token and no network.
 import { Effect } from "effect"
 import { type Arquivo, avaliar, falha, type Resultado } from "../avaliar.js"
 import { type Config, parseConfig } from "../config.js"
@@ -10,8 +7,8 @@ export const GATE_CONFIG_PATH = ".github/portao.json"
 
 const lines = (n: string): number => (n === "-" ? 0 : Number(n))
 
-// `git diff --numstat -z -M` in the API's shape. A binary file counts 0 lines, as in the API. A
-// rename is `adds\tdels\t` followed by the old and the new path, each ended by NUL.
+// With -z, a rename is `adds\tdels\t` then the old and the new path, each ended by NUL.
+// A binary file counts 0 lines, as in the GitHub API.
 export const parseNumstat = (out: string): ReadonlyArray<Arquivo> => {
   const tokens = out.split("\0")
   const files: Array<Arquivo> = []
@@ -32,16 +29,13 @@ export const parseNumstat = (out: string): ReadonlyArray<Arquivo> => {
 }
 
 export interface GateInput {
-  // The PR's base commit (its tip) and head, as commits.
   readonly base: string
   readonly head: string
-  // The head's branch name.
   readonly headRef: string
   readonly cwd?: string | undefined
 }
 
-// The Action also knows the PR's labels and author; here there are none, so the approval label never
-// releases the limit and `isento` never applies.
+// There are no PR labels or author here, so the approval label and `isento` never apply.
 export const localGate = (i: GateInput): Effect.Effect<{ readonly r: Resultado; readonly config: Config | undefined }> =>
   Effect.gen(function* () {
     const read = yield* Effect.try({

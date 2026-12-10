@@ -1,18 +1,12 @@
-// `local-checks install`: what a project's `prepare` script runs. On a development clone it installs
-// cspell (`setup`) and wires the pre-push hook; anywhere else it does nothing. It never fails an
-// install: every problem is a warning and the exit code is always 0.
-//
-// The hook goes to the hooks folder git already uses (`<common dir>/hooks`, shared by every worktree
-// of the clone), and only when `core.hooksPath` is empty: a hooks path someone chose is never
-// changed. The hook itself is a few lines that call `local-checks pre-push`, so a fix to the check
-// reaches every repo with the package, and the next install rewrites it.
+// Run by a project's `prepare` script, so it never fails an install: every problem is a warning.
+// A `core.hooksPath` someone chose is never changed.
 import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { expandPath, PROJECT_KEY, readProjectConfig } from "./project.js"
 
-// The line that marks a hook as ours: an install only rewrites a pre-push that has it.
+// Never change this line: an install only rewrites a pre-push that has it.
 export const HOOK_MARK = "# local-checks: gerado por «local-checks install»"
 
 export const HOOK = [
@@ -41,14 +35,12 @@ export const HOOK = [
   "",
 ].join("\n")
 
-// A pre-push that already runs the check: ours, or a project's own hook that calls it.
 const runsCheck = (text: string): boolean => text.includes("local-checks pre-push")
 
 export interface InstallContext {
   readonly cwd: string
   readonly env: NodeJS.ProcessEnv
   readonly home?: string
-  // `local-checks setup`: its exit code. A throw counts as a failure.
   readonly setup: () => number
   readonly log: (line: string) => void
 }
@@ -63,7 +55,6 @@ const real = (path: string): string => {
 
 const inside = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep)
 
-// git's trimmed stdout, or undefined when it fails.
 const git = (cwd: string, args: ReadonlyArray<string>): string | undefined => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" })
   return r.status === 0 ? r.stdout.trim() : undefined
@@ -71,7 +62,6 @@ const git = (cwd: string, args: ReadonlyArray<string>): string | undefined => {
 
 const isSet = (v: string | undefined): boolean => v !== undefined && v !== "" && v !== "0" && v.toLowerCase() !== "false"
 
-// Why this install is not a development clone, or undefined when it is.
 export const skipReason = (ctx: InstallContext): string | undefined => {
   if (isSet(ctx.env.CI)) return "CI"
   const folder = real(ctx.cwd)
@@ -91,7 +81,6 @@ export const skipReason = (ctx: InstallContext): string | undefined => {
   return undefined
 }
 
-// Wires the pre-push hook, or says why not. Returns the warning, if any.
 const wireHook = (root: string, log: (line: string) => void): string | undefined => {
   // Set to "" is not the same as unset: git then looks for hooks in the root folder.
   const hooksPath = git(root, ["config", "--get", "core.hooksPath"])

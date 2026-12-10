@@ -1,15 +1,5 @@
-# Reusable security check: OSV-Scanner (vulnerable dependencies), Semgrep CE (insecure code) and
-# gitleaks (secrets in the PR's commits), on GitHub's machines. On a PR it reports only what the diff
-# introduced, writes the commit status «seguranca» on the PR head and, by default, only warns:
-# `bloquear: true` makes a new finding fail. Semgrep, the slow step, does not run on draft PRs.
-# Suppression files are read from the base branch, so a PR cannot silence its own findings.
-# OSV scans lockfiles even when .gitignore covers them (--no-ignore); in diff mode the base's
-# .gitleaksignore replaces the PR's.
 # The caller grants: contents read, statuses write (and pull-requests write with `bloquear: true`).
-#
-# Tools are pinned by exact version: the binaries by the SHA-256 written below, Semgrep and its
-# dependencies by the hashes in dist/semgrep-requirements.txt. They are bumped by hand in this repo:
-# Dependabot does not see versions inside `run:`.
+# Tool versions and hashes are bumped by hand: Dependabot does not see versions inside `run:`.
 name: Segurança
 
 on:
@@ -90,8 +80,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/seguranca/supressao"
 
-      # The project's code, with history: gitleaks reads commits and Semgrep diffs against the base.
-      # On a PR it is the head itself, not the merge commit, so a change on the base is not "new".
+      # On a PR, the head and not the merge commit, so a change on the base is not "new". gitleaks and
+      # Semgrep need the history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: projeto
@@ -109,10 +99,9 @@ jobs:
         with:
           node-version: 26.13.1
 
-      # Diff mode: the merge base, the changed files, and the suppression files as they are on the
-      # base branch. Semgrep reads .semgrepignore and local rule paths (`semgrep-config`) from the tree
-      # and refuses a dirty tree with --baseline-commit, so their base versions go into a local commit
-      # on top of the head: a PR cannot drop a rule or ignore a path to silence its own findings.
+      # Semgrep reads .semgrepignore and local rules from the tree and refuses a dirty tree with
+      # --baseline-commit, so their base versions go into a local commit on top of the head: a PR
+      # cannot drop a rule or ignore a path to silence its own findings.
       - name: Preparar o diff
         if: steps.escopo.outputs.escopo == 'diff'
         id: diff
@@ -192,7 +181,6 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSAO}/gitleaks_${GITLEAKS_VERSAO}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-      # Semgrep and every dependency come from dist/semgrep-requirements.txt, each one pinned by hash.
       - name: Instalar Semgrep
         id: instalar-semgrep
         if: steps.escopo.outputs.semgrep == 'sim'
@@ -204,9 +192,8 @@ jobs:
             -r .seguranca-ci/dist/semgrep-requirements.txt
           echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
 
-      # A failed install (download or checksum) does not fail the job by itself: its tool reports
-      # "não rodou", and the last step applies `bloquear`. Each tool step records its exit code and
-      # report; the last step decides what they mean.
+      # A failed install does not fail the job by itself: its tool reports "não rodou", and the last
+      # step applies `bloquear`.
       - name: OSV-Scanner
         if: steps.instalar-osv.outcome == 'success'
         working-directory: projeto

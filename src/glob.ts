@@ -24,9 +24,8 @@ export const globParaRegex = (glob: string): RegExp => {
     } else if (c === "," && emChaves) re += "|"
     else re += c.replace(/[.+^$(){}|[\]\\]/g, "\\$&")
   }
-  // Every regex metacharacter is escaped above, and the only quantifier applied to a group is the
-  // `?` of the fixed `(?:.*/)?`, which cannot repeat, so there are no nested repeats. The globs come from
-  // `.github/portao.json` on the PR's base branch, which only the repository's owner controls.
+  // Safe: metacharacters are escaped, there are no nested repeats, and the globs come from the
+  // base branch's config, which only the repository's owner controls.
   return new RegExp(`^${re}$`) // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 }
 

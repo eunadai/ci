@@ -1,10 +1,3 @@
-# Reusable gate for a scheduled run: did the default branch change since the last green run of the
-# calling workflow? It finds the newest successful run of that same workflow on the default branch
-# (scheduled or manual), diffs its commit against the current one and drops the paths in `ignore`
-# (docs-only by default). Output `changed` is 'true' when something else changed, when there is no
-# green run yet, or when that commit is no longer in the history; 'false' otherwise. A manual run
-# (workflow_dispatch) always gives 'true'. Output `base` is the last green commit ('' when none),
-# which failure-issue.yml uses to list what came in since.
 # The caller grants: contents read, actions read.
 name: Mudou desde o último verde
 

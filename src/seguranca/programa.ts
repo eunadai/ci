@@ -12,23 +12,19 @@ import {
 } from "./achados.js"
 import { anotacoes, aprovado, comentario, descricaoStatus, type Resultado, summary } from "./relatorio.js"
 
-// What the workflow decided for each tool: run it, leave it out, or skip it on a draft PR.
 export type Estado = "sim" | "nao" | "rascunho"
 
-// Everything the program reads from the runner, so tests can hand it in.
 export interface Ambiente {
   readonly escopo: "diff" | "completo"
   readonly bloquear: boolean
   readonly estados: Readonly<Record<Ferramenta, Estado>>
-  // The PR's head and number; undefined on a full scan.
   readonly headSha: string | undefined
   readonly prNumero: number | undefined
-  // A PR from a fork: its token is read-only, so a 403 on the status is expected there.
+  // A fork's token is read-only, so a 403 on the status is expected there.
   readonly fork: boolean
-  // Where the head and the base were checked out, to make OSV's absolute paths relative.
+  // OSV reports absolute paths: these checkout roots make them relative.
   readonly raizes: { readonly head: string; readonly base: string }
   readonly runUrl: string
-  // Reads a file the tool steps wrote to the output folder; undefined when it does not exist.
   readonly ler: (nome: string) => string | undefined
   readonly log: (linha: string) => void
   readonly anexarSummary: (texto: string) => void
@@ -59,9 +55,6 @@ export const resultado = (amb: Ambiente): Resultado => ({
   naLinha: amb.escopo === "diff" ? supressoesNaLinha(amb.ler("supressoes-na-linha.txt") ?? "") : [],
 })
 
-// Annotations, summary, the «seguranca» status on the PR head and, with `bloquear`, the comment.
-// A failed write is a warning: the verdict stands. The exception is a 403 on the status outside a
-// fork: the caller is missing `statuses: write`, and that fails the job even when it only warns.
 export const programa = (amb: Ambiente): Effect.Effect<{ readonly ok: boolean }, never, GitHub> =>
   Effect.gen(function* () {
     const gh = yield* GitHub

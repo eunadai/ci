@@ -1,5 +1,3 @@
-// The local gate (src/local/gate.ts): `git diff --numstat` in the API's shape, and the verdict against a
-// real git repository in a temp folder, with the config read from the base.
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { execFileSync } from "node:child_process"
@@ -65,7 +63,6 @@ describe("localGate", () => {
       const base = t.commit({ ".github/portao.json": config({ tamanho: { limite: 10 } }), "src/a.ts": "a\n" })
       t.git("checkout", "-q", "-b", "feat/x")
       const head = t.commit({ "src/b.ts": lines(8), "src/b.test.ts": lines(50), "docs/guide.md": lines(50), "src/a.ts": "a\nb\nc\nd\n" })
-      // The base moved after the branch: what it added is not the PR's.
       t.git("checkout", "-q", "main")
       const movedBase = t.commit({ "src/c.ts": lines(100) })
 

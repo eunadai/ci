@@ -1,5 +1,3 @@
-// Entry point of dist/identifiers.mjs, run by .github/workflows/identifiers.yml in the project's
-// checkout, after cspell and its dictionaries were installed in $CSPELL_DIR.
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { appendFileSync } from "node:fs"

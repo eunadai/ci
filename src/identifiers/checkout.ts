@@ -1,7 +1,4 @@
-// What the check reads from the project's checkout: the diff from the merge base to the head, the
-// config on the base, cspell's verdict on the words and the base's identifiers. The Action
-// (main.ts) and the local command (src/local) both build it here, so both judge a diff the same way.
-// It runs git in the current directory, which must be the project's root.
+// Runs git in the current directory, which must be the project's root.
 import { Effect } from "effect"
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
@@ -14,7 +11,6 @@ export type CheckoutInputs = Pick<Environment, "diff" | "config" | "portuguese" 
 const run = (cmd: string, args: ReadonlyArray<string>, input?: string, cwd?: string) =>
   spawnSync(cmd, args, { input, cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
 
-// git's stdout; throws with its stderr when it fails. `cwd` defaults to the current directory.
 export const gitAt = (cwd: string | undefined, args: ReadonlyArray<string>): string => {
   const r = run("git", args, undefined, cwd)
   if (r.status !== 0) throw new Error(`git ${args[0]}: ${r.stderr.trim()}`)
@@ -22,10 +18,9 @@ export const gitAt = (cwd: string | undefined, args: ReadonlyArray<string>): str
 }
 const git = (...args: ReadonlyArray<string>): string => gitAt(undefined, args)
 
-// cspell as `npm ci` installs it from dist/identifiers/package-lock.json.
 export const cspellBin = (cspellDir: string): string => join(cspellDir, "node_modules/.bin/cspell")
 
-// The words cspell does not know with `config`, one per line. Exit 1 means it found some.
+// cspell exits 1 when it finds unknown words.
 const unknown = (cspellDir: string, config: string, words: ReadonlyArray<string>): Effect.Effect<ReadonlySet<string>, CheckError> =>
   Effect.try({
     try: () => {
@@ -40,14 +35,12 @@ const unknown = (cspellDir: string, config: string, words: ReadonlyArray<string>
     catch: (e) => new CheckError({ message: `o cspell falhou: ${e instanceof Error ? e.message : String(e)}` }),
   })
 
-// `base` is the PR's base commit (its tip), `head` the PR's head. Throws when git cannot read them.
 export const fromCheckout = (base: string, head: string, cspellDir: string): CheckoutInputs => {
   const mergeBase = git("merge-base", base, head).trim()
   const configOnBase = run("git", ["show", `${base}:${CONFIG_PATH}`])
   return {
     diff: git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", mergeBase, head),
     config: configOnBase.status === 0 ? configOnBase.stdout : undefined,
-    // Portuguese: unknown in English (with the software terms), then known in pt-BR.
     portuguese: (words) =>
       unknown(cspellDir, "en.json", words).pipe(
         Effect.flatMap((notEnglish) =>

@@ -27836,10 +27836,8 @@ var Config = Schema_exports.Struct({
       limite: Schema_exports.Int.check(Schema_exports.isGreaterThan(0)),
       ignorar: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
       labelAprovado: Schema_exports.optionalKey(Schema_exports.String),
-      // GitHub logins allowed to release the limit with the label. Absent: only the repo owner.
-      // Needed when the repo belongs to an organization, whose login is never a label's actor.
+      // Needed in an organization's repo: the org is the owner, and it never applies a label.
       aprovadores: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.NonEmptyString).check(Schema_exports.isNonEmpty())),
-      // Which lines count toward the limit. Absent: added and deleted lines (CONTAR_PADRAO).
       contar: Schema_exports.optionalKey(Schema_exports.Literals(["adicionadas", "adicionadas-e-removidas"]))
     })
   ),
@@ -27985,7 +27983,7 @@ var githubLive = (acesso) => Layer_exports.effect(
     return GitHub.of({
       lerPr: (numero) => ler(PrDaApi, `/repos/${acesso.repo}/pulls/${numero}`),
       lerArquivos: (numero) => (
-        // The API lists at most MAX_ARQUIVOS_API files: asking for the page after that answers 422.
+        // Asking for the page after MAX_ARQUIVOS_API files answers 422.
         paginado(ArquivoDaApi, `/repos/${acesso.repo}/pulls/${numero}/files`, MAX_ARQUIVOS_API / 100).pipe(
           Effect_exports.map(
             (as4) => as4.map((a) => ({
@@ -28006,9 +28004,8 @@ var githubLive = (acesso) => Layer_exports.effect(
         return pedir("GET", caminho).pipe(
           Effect_exports.catchTag("ErroApi", onDenied),
           Effect_exports.flatMap(Option_exports.match({
-            // A 404 is "no config" only if the token can read the repo's contents: a token without
-            // contents access also gets 404, and must not turn every rule off silently. The probe
-            // reads the base commit object (no diff), which needs contents: read (the repo itself only needs metadata).
+            // GitHub also answers 404 to a token without contents access, which must not turn every
+            // rule off. Reading the base commit needs contents: read; the repo itself only needs metadata.
             onNone: () => pedir("GET", `/repos/${acesso.repo}/git/commits/${baseSha}`).pipe(
               Effect_exports.catchTag("ErroApi", onDenied),
               Effect_exports.flatMap(Option_exports.match({
@@ -28191,18 +28188,14 @@ var DAY = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 var MONTH = String.raw`(?:0?[1-9]|1[0-2])`;
 var Q = String.raw`"'\x60«“‘`;
 var HISTORY = [
-  // `PR 1c` and `PR 2c2` name a PR of a stack.
   ["pr", new RegExp(String.raw`(?<![${Q}])(?:\bPR\s?#?\d+[a-z\d]*\b|\bpull request\s#?\d+\b)`, "gi")],
-  // `#123` as a whole token: not `a#1`, `&#123;`, `#!` or a colour (`#fff`, `#a1b2c3`, `#767676`, `#000`).
   ["pr", new RegExp(String.raw`(?<![\w&#/${Q}])(?<!PR\s?)#(?!(\d)\1{2,3}\b|\d{6}\b|\d{8}\b)\d+\b(?![\w-])`, "g")],
-  // 7 to 40 lowercase hex with a digit and a letter, as a whole token: not `#a1b2c3d`, not `0x…`.
   ["commit", new RegExp(String.raw`(?<![\w#.${Q}-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w.-])`, "g")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b`, "g")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b${DAY}/${MONTH}(?:/|,?\s+(?:de\s+)?)(?:19|20)\d{2}\b`, "g")],
   ["date", new RegExp(String.raw`\b(?:em|on)\s+${DAY}/${MONTH}\b`, "gi")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b\d{1,2}\s+de\s+(?:${MONTHS_PT})\s+de\s+\d{4}\b`, "gi")],
   ["date", new RegExp(String.raw`(?<![${Q}])\b(?:${MONTHS_EN})\s+\d{1,2},\s+\d{4}\b`, "g")],
-  // A whole word: not a path or a file such as `CLAUDE.md` or `@anthropic-ai/claude-code`.
   ["agent", /(?<![\w@/.-])(?:claude|codex|chatgpt|copilot|openbot)(?![\w/-]|\.\w)/gi]
 ];
 var onCalendar = (match7) => {

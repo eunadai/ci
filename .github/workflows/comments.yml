@@ -1,5 +1,3 @@
-# Reusable check of the comments a PR adds or changes (JS, TS, Python), by docs/convencoes/comentarios.md.
-# It writes the «comments» status on the PR head and blocks by default; the config is read from the base.
 # The caller grants: contents read, statuses write.
 name: Comentários
 
@@ -33,7 +31,7 @@ jobs:
             exit 1
           fi
 
-      # The head itself, not the merge commit, with history for the merge base and the base's config.
+      # The head, not the merge commit, with history for the merge base and the base's config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: projeto
@@ -51,7 +49,7 @@ jobs:
         with:
           node-version: 26.13.1
 
-      # python3 comes with ubuntu-latest: it reads the comments of the Python files.
+      # No setup-python: python3 comes with ubuntu-latest.
       - name: Comentários
         working-directory: projeto
         env:

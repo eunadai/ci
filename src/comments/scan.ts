@@ -1,16 +1,9 @@
-// Pure: the comments of a JS/TS file, from a real parser (Babel), so a `//` inside a string, a regex
-// or a template is never taken for one. Python files are read by Python's own tokenizer (python.ts),
-// into the same shape.
 import { parse, type ParserPlugin } from "@babel/parser"
 
 export interface Comment {
-  // The first line, 1-based.
   readonly line: number
-  // The comment's text on each of its lines, delimiters included.
   readonly lines: ReadonlyArray<string>
-  // Only whitespace before it on its first line: it can join the comments on the lines around it.
   readonly standalone: boolean
-  // No code before it in the file: a licence header can only be here.
   readonly beforeCode: boolean
 }
 
@@ -45,7 +38,6 @@ const parseAny = (text: string, language: Exclude<Language, "python">) => {
   throw new Unparsable(last instanceof Error ? last.message : String(last))
 }
 
-// Throws Unparsable when even Babel's error recovery gives up.
 export const jsComments = (text: string, language: Exclude<Language, "python">): ReadonlyArray<Comment> => {
   const ast = parseAny(text, language)
   const firstCode = Math.min(

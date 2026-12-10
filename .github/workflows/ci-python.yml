@@ -1,10 +1,5 @@
 name: CI Python
 
-# Runs a Python repo's checks in one job: one install, then each command as its own group. The install follows
-# what the repo has: `uv.lock` → `uv sync`, else `pyproject.toml` → `pip install -e .` (plus the `dev` extra
-# when the project declares one), else `requirements.txt` → `pip install -r`. A failing command fails the job,
-# and every command still runs, so one run shows every red. With `lfs: true` the Git LFS files come too, kept in
-# the Actions cache between runs, so only the objects that changed are downloaded.
 on:
   workflow_call:
     inputs:

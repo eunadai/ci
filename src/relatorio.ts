@@ -29,7 +29,7 @@ const titulo = (r: Resultado, config: Config | undefined): string => {
   }
 }
 
-// The body of the PR's pinned comment. The first line is always the marker.
+// The first line must be the marker.
 export const comentario = (r: Resultado, config: Config | undefined, runUrl: string): string => {
   const linhas = [MARCADOR, titulo(r, config)]
   if (!r.ok) {
@@ -54,7 +54,7 @@ export const comentario = (r: Resultado, config: Config | undefined, runUrl: str
   return linhas.join("\n")
 }
 
-// The commit status description: GitHub caps it at 140 characters.
+// GitHub caps a commit status description at 140 characters.
 export const descricaoStatus = (r: Resultado): string => {
   const texto = (() => {
     if (r.tipo === "soDocs") return "só documentação"
@@ -68,7 +68,6 @@ export const descricaoStatus = (r: Resultado): string => {
   return texto.length <= 140 ? texto : `${texto.slice(0, 139)}…`
 }
 
-// The step summary: the same verdict plus every counted file.
 export const summary = (r: Resultado, config: Config | undefined): string => {
   const linhas = [titulo(r, config), ...r.motivos.map((m) => `- ${m}`)]
   if (r.total !== undefined) {

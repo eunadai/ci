@@ -1,12 +1,4 @@
-# Reusable CI for a Node repository in ONE job: one queue slot and one install per run, then each
-# script as its own step so the PR shows which one failed. A script missing from package.json is
-# skipped with a warning annotation and a line in the summary, never silently. A name in `scripts`
-# that is not one of the fixed steps (typecheck, lint, test) gets a warning too: it does not run here.
-#
-# Every optional input below is off by default, so a caller that passes none of them runs the same
-# steps as before: `skip-docs` (a docs-only PR skips the install and the scripts), `fetch-depth`,
-# `npm-cache` (~/.npm, never node_modules), `pr-scripts` (package.json scripts that run only on PRs,
-# with the PR's refs in the environment) and `status-context` (a commit status with the job's result).
+# Every optional input is off by default, so a caller that passes none runs the same steps.
 name: CI Node
 
 on:
@@ -63,11 +55,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: ${{ inputs.node-version-file }}
-          # setup-node >= v5 caches on its own when package.json names npm in packageManager; keep v4's no-cache behaviour.
+          # Without this, setup-node caches on its own when package.json names npm in packageManager.
           package-manager-cache: false
-      # A PR is docs-only when it changes at least one file and every file matches one of the regexes.
-      # --no-renames: a file moved from src/ into docs/ shows both paths, so it is not docs-only. Three
-      # dots: against the merge base, which needs the whole history.
+      # --no-renames: a file moved from src/ into docs/ shows both paths, so it is not docs-only.
+      # Three dots diff against the merge base, which needs the whole history.
       - name: Só documentação?
         id: docs
         if: github.event_name == 'pull_request' && inputs.skip-docs != '[]'
@@ -107,7 +98,6 @@ jobs:
         env:
           VARS: ${{ inputs.env }}
         run: node -e 'for (const [k, v] of Object.entries(JSON.parse(process.env.VARS))) require("fs").appendFileSync(process.env.GITHUB_ENV, k + "=" + v + "\n")'
-      # restore-keys falls back to the latest cache of the same OS and Node when the lockfile changes.
       - name: Cache do npm
         if: inputs.npm-cache && steps.docs.outputs.so_docs != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -118,7 +108,7 @@ jobs:
       - name: npm ci
         if: steps.docs.outputs.so_docs != 'true'
         run: npm ci
-      # Unlike the fixed steps, a name missing from package.json fails here: a PR check must not vanish.
+      # Unlike the fixed steps, a missing script fails here: a PR check must not vanish.
       - name: Scripts do PR
         if: github.event_name == 'pull_request' && inputs.pr-scripts != '[]' && steps.docs.outputs.so_docs != 'true'
         env:
@@ -169,9 +159,8 @@ jobs:
             echo "::warning title=CI Node::script «test» pedido em scripts não existe no package.json e foi pulado"
             echo "⚠️ script «test» não existe, pulado" >> "$GITHUB_STEP_SUMMARY"
           fi
-      # Always the last step: job.status is the result of every step above it. On a PR the status goes
-      # on the PR's head, not on GITHUB_SHA (the merge commit), so a ruleset sees it. A fork's or
-      # Dependabot's token is read-only, and there the status is not written.
+      # Keep last: job.status only covers the steps above. On a PR the status goes on the head, which a
+      # ruleset reads, not on GITHUB_SHA (the merge commit). Fork and Dependabot tokens are read-only.
       - name: Status no commit
         if: always() && inputs.status-context != ''
         env:

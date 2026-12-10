@@ -26,7 +26,6 @@ describe("splitWords", () => {
   })
 })
 
-// Only the words matter: whitespace is collapsed.
 const words = (text: string, block: Parameters<typeof code>[1] = "") => code(text, block).text.trim().split(/\s+/).join(" ")
 
 describe("code", () => {
@@ -90,7 +89,6 @@ describe("occurrences", () => {
 })
 
 describe("parseGrep", () => {
-  // Pure rule: the path may hold colons; the identifier is what follows the last one.
   it("lê caminho e identificador, mesmo com dois-pontos no caminho", () => {
     expect(parseGrep("abc:src/a.ts:pedido\nabc:src/x:y.ts:frete\n", "abc")).toEqual([
       { identifier: "pedido", file: "src/a.ts" },
@@ -100,15 +98,12 @@ describe("parseGrep", () => {
 })
 
 describe("excludePathspecs", () => {
-  // Pure rule: git pathspecs have no braces, so each alternative becomes its own glob.
   it("abre as alternativas entre chaves, como o glob do check", () => {
     expect(expandBraces("**/*.{md,mdx}")).toEqual(["**/*.md", "**/*.mdx"])
     expect(expandBraces("{a,b}/{c,d}")).toEqual(["a/c", "a/d", "b/c", "b/d"])
     expect(expandBraces("a{b")).toEqual(["a{b"])
   })
 
-  // Pure rule: every glob becomes a glob-aware exclude; brackets are literal, as in the check's glob. A
-  // glob without wildcards gets its last character escaped, so git never takes it as a folder.
   it("vira um exclude com glob, sem repetir e sem o que o git rejeitaria", () => {
     expect(excludePathspecs(["legacy/**", "**/*.{xml,db}", "legacy/**", "x[1]?.ts", "", "src", "a/b]", "café", "lib/", "a//b", "/abs/*", "../fora/*", "a/./*"])).toEqual([
       ":(exclude,glob)legacy/**",
@@ -121,14 +116,10 @@ describe("excludePathspecs", () => {
     ])
   })
 
-  // Pure rule: a NUL can't go in a process argument, so a glob with one is left out, with or without
-  // wildcards; the hits filter still ignores what it matches.
   it("um glob com NUL fica fora dos pathspecs", () => {
     expect(excludePathspecs(["a\u0000*", "a\u0000b", "legacy/**"])).toEqual([":(exclude,glob)legacy/**"])
   })
 
-  // Pure rule: a glob that only matches absolute paths, or ones with an empty, `.` or `..` folder or a
-  // NUL, ignores nothing; the `**/` of `src**/` may match nothing, so that one still matches `src`.
   it("aponta os globs do ignore que nunca casam com um caminho", () => {
     const dead = deadGlobs(["lib/", "/abs/*", "a//b", "./x", "a/../b", "**/", "a\u0000*", "{lib/,src/}", "", "src**{/}", "lib/"])
     expect(dead).toEqual(["lib/", "/abs/*", "a//b", "./x", "a/../b", "**/", "a\u0000*", "{lib/,src/}", "", "src**{/}"])
@@ -137,7 +128,6 @@ describe("excludePathspecs", () => {
     expect(paths.filter(casaAlgum(dead))).toEqual([])
   })
 
-  // Pure rule: data files never make a name legacy, even with no config.
   it("os arquivos de dados ficam sempre de fora do legado", () => {
     expect(legacyIgnore([])).toEqual(expect.arrayContaining(["**/*.{xml,db}", "**/assets/db/**"]))
     expect(legacyIgnore(["corpus/**"])).toContain("corpus/**")

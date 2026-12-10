@@ -3,7 +3,6 @@ import { Effect, Layer } from "effect"
 import { ErroApi, GitHub } from "../src/github.js"
 import { CheckError, type Environment, program } from "../src/identifiers/program.js"
 
-// Stand-in for cspell: these are the Portuguese words.
 const PT = new Set(["calcular", "frete", "pedido", "pagamento", "cartao", "salvar"])
 
 const diff = (lines: ReadonlyArray<string>) =>
@@ -57,7 +56,6 @@ describe("identifiers", () => {
     expect(t.status).toEqual([{ state: "failure", description: "2 identificadores novos em português" }])
   })
 
-  // Pure rule: legacy counts only in files the check itself would inspect.
   it("uma palavra que na base só aparece em docs não é legado", async () => {
     const t = setup()
     await t.run(t.env({
@@ -67,7 +65,6 @@ describe("identifiers", () => {
     expect(t.status).toEqual([{ state: "success", description: "1 identificador novo em português (só aviso)" }])
   })
 
-  // Pure rule: a hit in code the check inspects is legacy.
   it("um identificador que a base já tem no código é legado", async () => {
     const t = setup()
     await t.run(t.env({
@@ -91,7 +88,6 @@ describe("identifiers", () => {
     expect(t.status).toEqual([{ state: "success", description: "1 identificador novo em português (só aviso)" }])
   })
 
-  // The allowlist is read from the base; its own diff is data, so a PR that only adds words passes.
   it("um PR que só adiciona palavras ao identifiers.json não tem achado", async () => {
     const t = setup()
     const allowlistDiff = [
@@ -123,7 +119,6 @@ describe("identifiers", () => {
     expect(u.status).toEqual([{ state: "success", description: "não rodou: o cspell falhou: x (só aviso)" }])
   })
 
-  // A glob in `ignore` that never matches is pointed out, without changing the verdict, even with block.
   it("avisa do glob do ignore que nunca casa, sem mudar o veredito", async () => {
     const summaries: Array<string> = []
     const t = setup()
@@ -140,7 +135,6 @@ describe("identifiers", () => {
     expect(u.log.filter((l) => l.startsWith("::"))).toEqual([])
   })
 
-  // With the config read, a later failure keeps the warning; an invalid config has no globs to check.
   it("o aviso do glob do ignore fica quando o cspell ou a busca na base falham", async () => {
     const warned = (log: ReadonlyArray<string>) => log.filter((l) => l.startsWith("::warning title=Glob do ignore sem efeito"))
     const config = JSON.stringify({ ignore: ["lib/"] })

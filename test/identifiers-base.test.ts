@@ -1,6 +1,3 @@
-// Edge integration: the legacy search (`baseHits`) and the check's verdict (`result`) against a real
-// git repository in a temp folder. The case is the one that hung the check: a base with a big data
-// file full of common Portuguese words, which `git grep -o` with many patterns never finished reading.
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { execFileSync } from "node:child_process"
@@ -37,11 +34,10 @@ const repo = (files: Record<string, string>) => {
   return { root, git, base: commit(files), commit }
 }
 
-// About 5 MB of verse text, like the Bible XML that hung the check, and the same text as JSON.
 const VERSE = "e disse o senhor ao povo: guardai o texto, a ordem e cada trecho da palavra"
 const bible = (open: string, close: string) => Array.from({ length: 70_000 }, (_, i) => `${open}${i} ${VERSE}${close}`).join("\n")
 
-// A 9k-line rename adds hundreds of identifiers; `git grep -o -w -F` slows down with each pattern.
+// Many identifiers on purpose: `git grep -o -w -F` slows down with each pattern.
 const MANY = Array.from({ length: 400 }, (_, i) => `renamedThing${i}`)
 
 const PT = new Set(["texto", "ordem", "trecho"])
@@ -85,8 +81,6 @@ describe("identifiers na base", () => {
     expect(verdict.legacy).toBe(1)
   }, 10_000)
 
-  // A path in `ignore` with no wildcard names one file: the grep never reads it, and the verdict is
-  // the one the hits filter alone gives.
   it("o caminho exato do ignore fica fora do grep, e o resultado é o mesmo", async () => {
     const x = repo({
       "src/velho.ts": "export const ordem = 1\n",
@@ -115,8 +109,6 @@ describe("identifiers na base", () => {
     expect(excluded.legacy).toBe(1)
   })
 
-  // A NUL in an `ignore` glob would make the grep's argument invalid: the glob stays out of the grep,
-  // and the hits are the same as with no such glob.
   it("um glob com NUL no ignore não quebra a busca, e o resultado é o mesmo", () => {
     const n = repo({
       "src/legado.ts": "export const ordem = 1\n",
@@ -127,8 +119,7 @@ describe("identifiers na base", () => {
     expect(without).toEqual([{ identifier: "ordem", file: "src/legado.ts" }])
   })
 
-  // The pathspecs must exclude what the check's glob ignores, and nothing it keeps. The marker is in
-  // the contents only, so every hit comes from the grep.
+  // The marker is in the contents only, so every hit comes from the grep.
   it("o git exclui o mesmo que o glob do check", () => {
     const paths = [
       "src/a.ts", "docs/guia.ts", "a/docs/b.ts", "README.md", "x/y/notes.txt", "CHANGELOG.md", "LICENSE",

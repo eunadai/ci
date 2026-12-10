@@ -1,11 +1,8 @@
-// Pure: the copy the identifiers workflow writes (summary, annotations, status). pt-BR, and pinned by
-// the tests: it is part of the contract.
 import { escaparDado, escaparPropriedade } from "../comando.js"
 import { CONFIG_PATH } from "./extract.js"
 
 export { CONFIG_PATH }
 
-// A new identifier with Portuguese words: only those words are listed.
 export interface Finding {
   readonly identifier: string
   readonly words: ReadonlyArray<string>
@@ -16,15 +13,11 @@ export interface Finding {
 export interface Result {
   readonly block: boolean
   readonly findings: ReadonlyArray<Finding>
-  // Identifiers with Portuguese words that already exist on the base: legacy code, not counted.
   readonly legacy: number
-  // Why the check could not run (invalid config, cspell failed); undefined when it ran.
   readonly error: string | undefined
-  // The `ignore` globs that match no path: a warning only, never part of the verdict.
   readonly deadIgnore: ReadonlyArray<string>
 }
 
-// Blocks only with `block`: then a new finding, or a check that did not run, fails the run.
 export const passed = (r: Result): boolean => !r.block || (r.findings.length === 0 && r.error === undefined)
 
 const count = (n: number): string =>
@@ -34,13 +27,12 @@ const count = (n: number): string =>
     ? "1 identificador novo em português"
     : `${n} identificadores novos em português`
 
-// The verdict in one line: shared by the summary title and the status.
 const sentence = (r: Result): string => {
   if (r.error !== undefined) return `não rodou: ${r.error}${r.block ? "" : " (só aviso)"}`
   return `${count(r.findings.length)}${!r.block && r.findings.length > 0 ? " (só aviso)" : ""}`
 }
 
-// The commit status description: GitHub caps it at 140 characters.
+// GitHub caps a commit status description at 140 characters.
 export const statusDescription = (r: Result): string => {
   const text = sentence(r)
   return text.length <= 140 ? text : `${text.slice(0, 139)}…`
@@ -54,7 +46,6 @@ const DEAD_HOW_TO =
   "Um glob casa com o caminho inteiro a partir da raiz, sem `/` no começo ou no fim e sem pasta vazia, `.` ou `..`. " +
   "Para uma pasta, use `pasta/**`."
 
-// One annotation per finding, up to `max`; the summary lists the rest.
 export const annotations = (r: Result, max = 50): ReadonlyArray<string> => {
   const level = r.block ? "error" : "warning"
   const lines = r.findings.slice(0, max).map((f) =>

@@ -1,6 +1,3 @@
-// `local-checks install` (src/local/install.ts): it does nothing on CI, outside the root of a git work
-// tree or in a folder the project excludes, and on a development clone it runs the setup and wires the
-// pre-push hook without touching a hooks path or a hook someone else owns. Real git, temp folders.
 import { describe, expect, it } from "@effect/vitest"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
@@ -77,7 +74,6 @@ describe("local-checks install: quando não faz nada", () => {
     const byVariable = run(root, { TOOL_HOME: root })
     expect(byVariable.setups).toBe(0)
     expect(byVariable.lines).toEqual(["local-checks install: nada a fazer (pasta em localChecks.skipInstallIn ($TOOL_HOME))."])
-    // A parent folder of the clone counts too; an unset variable is dropped.
     expect(run(root, { TOOL_HOME: join(root, "..") }).setups).toBe(0)
     expect(run(root, {}).setups).toBe(1)
   })
@@ -100,7 +96,6 @@ describe("local-checks install: num clone de desenvolvimento", () => {
     expect(statSync(file).mode & 0o111).toBe(0o111)
     expect(r.lines).toEqual([`local-checks install: pre-push ligado em ${file}.`])
     expect(() => git(root, "config", "--get", "core.hooksPath")).toThrow()
-    // Again: nothing to say, nothing changes.
     expect(run(root).lines).toEqual([])
   })
 
@@ -127,7 +122,6 @@ describe("local-checks install: num clone de desenvolvimento", () => {
     const root = clone()
     const file = hookFile(root)
     mkdirSync(join(file, ".."), { recursive: true })
-    // The hook of v1.11.0 and v1.12.0, as the older installs wrote it.
     writeFileSync(file, [
       "#!/bin/sh",
       "# local-checks: gerado por «local-checks install» (eunadai/ci). O próximo install reescreve este arquivo.",
