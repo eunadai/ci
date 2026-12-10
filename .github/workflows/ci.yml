@@ -30,15 +30,13 @@ jobs:
       - name: dist/ em dia com src/
         run: npm run check:dist
 
-  # End-to-end test of ci-python.yml from the commit under test: this repo has no Python project, so the install
-  # says so and only the commands run (the version check proves the Python the workflow set up).
+  # This repo has no Python project, so only the commands run.
   ci-python:
     uses: ./.github/workflows/ci-python.yml # zizmor: ignore[self-repository]
     with:
       comandos: '["python --version", "python -c \"import sys; assert sys.version_info[:2] == (3, 12), sys.version\""]'
 
-  # Self-test of the scheduled-run helpers: the gate against this workflow's own green runs, then the
-  # notice with `success`, which only closes an open issue and so writes nothing here.
+  # With `success`, failure-issue only closes an open issue, so this self-test writes nothing.
   changes-since-green:
     permissions:
       contents: read
@@ -55,8 +53,6 @@ jobs:
       result: success
       base: ${{ needs.changes-since-green.outputs.base }}
 
-  # Static analysis of this repo's workflows. Plain output and annotations, no SARIF upload, so it
-  # needs no code scanning; any finding fails the job.
   zizmor:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -70,9 +66,7 @@ jobs:
           annotations: true
           version: 1.32.0
 
-  # Lints this repo's workflows (and the shell in their `run:` steps, through shellcheck on the runner).
-  # The binary is pinned by the SHA-256 below, bumped by hand: Dependabot does not see versions inside
-  # `run:`. Any finding fails the job.
+  # The actionlint binary's SHA-256 is bumped by hand: Dependabot does not see versions inside `run:`.
   actionlint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -94,9 +88,7 @@ jobs:
       - name: actionlint
         run: '"$RUNNER_TEMP/actionlint" -color'
 
-  # End-to-end test of seguranca.yml on this repo's own PRs and pushes, warn-only. It runs the bundle
-  # from the commit under test (ci-ref), not from the v1 tag. `./` and not the self-repository `$/`:
-  # actionlint, one of this repo's checks, does not accept `$/` yet.
+  # `./` and not the self-repository `$/`: actionlint does not accept `$/` yet.
   seguranca:
     permissions:
       contents: read
@@ -105,8 +97,6 @@ jobs:
     with:
       ci-ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  # End-to-end test of identifiers.yml on this repo's own PRs, warn-only, with the bundle from the
-  # commit under test. This repo's older names are in Portuguese: they exist on the base and do not count.
   identifiers:
     if: github.event_name == 'pull_request'
     permissions:
@@ -116,7 +106,6 @@ jobs:
     with:
       ci-ref: ${{ github.event.pull_request.head.sha }}
 
-  # End-to-end test of comments.yml on this repo's own PRs, with the bundle from the commit under test.
   comments:
     if: github.event_name == 'pull_request'
     permissions:
@@ -126,8 +115,6 @@ jobs:
     with:
       ci-ref: ${{ github.event.pull_request.head.sha }}
 
-  # End-to-end test of portao.yml on this repo's own PRs, with the bundle from the commit under test.
-  # This repo has no .github/portao.json, so the verdict is "nenhuma regra ligada".
   portao:
     if: github.event_name == 'pull_request'
     permissions:

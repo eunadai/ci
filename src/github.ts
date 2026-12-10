@@ -3,17 +3,13 @@ import { HttpClient, HttpClientRequest } from "effect/http"
 import { type Arquivo, MAX_ARQUIVOS_API } from "./avaliar.js"
 import { type Config, type ConfigInvalida, parseConfig } from "./config.js"
 
-// Hidden marker that identifies the gate's own comment, so it is edited and never duplicated.
 export const MARCADOR = "<!-- portao:nadairafael/ci -->"
 
-// The pinned comment is written with the caller's job token, so its author is this bot. A comment
-// by anyone else that carries the marker is not the gate's.
+// The gate writes its comment with the job token; anyone else's comment with the marker is not its own.
 export const COMMENT_AUTHOR = "github-actions[bot]"
 
-// Attempts of a GET that fails by network or answers 429 or 5xx, waiting 1 s and then 2 s between them.
 export const MAX_ATTEMPTS = 3
 
-// `status` is the HTTP status when the API answered with an error.
 export class ErroApi extends Data.TaggedError("ErroApi")<{ readonly mensagem: string; readonly status?: number }> {}
 
 export const PrDaApi = Schema.Struct({
@@ -49,10 +45,8 @@ export interface Acesso {
   readonly api: string
   readonly repo: string
   readonly token: string
-  // Writes the commit status when given: the token of the gate's GitHub App, so a ruleset can require
-  // the status from that App and a status written by any other workflow does not count.
+  // The gate's GitHub App token: a ruleset can then require the status from that App only.
   readonly tokenStatus?: string | undefined
-  // The commit status context and the comment marker; the gate's own by default.
   readonly contexto?: string
   readonly marcador?: string
 }
@@ -62,7 +56,6 @@ export class GitHub extends Context.Service<GitHub, {
   readonly lerArquivos: (numero: number) => Effect.Effect<ReadonlyArray<Arquivo>, ErroApi>
   readonly lerConfig: (baseSha: string) => Effect.Effect<Option.Option<Config>, ErroApi | ConfigInvalida>
   readonly labelAplicadaPor: (numero: number, label: string) => Effect.Effect<Option.Option<string>, ErroApi>
-  // Edits the comment with the marker, or creates one. With `soEditar`, never creates.
   readonly gravarComentario: (numero: number, corpo: string, soEditar?: boolean) => Effect.Effect<void, ErroApi>
   readonly gravarStatus: (
     sha: string,
@@ -79,8 +72,7 @@ export const githubLive = (acesso: Acesso): Layer.Layer<GitHub, never, HttpClien
       const http = yield* HttpClient.HttpClient
       const marcador = acesso.marcador ?? MARCADOR
 
-      // One API call. 404 is returned as None; any other non-2xx is an ErroApi. A GET that fails by
-      // network or answers 429 or 5xx is tried again, up to MAX_ATTEMPTS; a write never is.
+      // Only GETs are retried: repeating a write could duplicate it.
       const pedir = (metodo: "GET" | "POST" | "PATCH", caminho: string, corpo?: unknown, token = acesso.token) => {
         const base = HttpClientRequest.make(metodo)(`${acesso.api}${caminho}`).pipe(
           HttpClientRequest.setHeaders({
@@ -92,7 +84,6 @@ export const githubLive = (acesso: Acesso): Layer.Layer<GitHub, never, HttpClien
         const request = corpo === undefined ? base : HttpClientRequest.bodyJsonUnsafe(base, corpo)
         const falhou = (detalhe: string, status?: number) =>
           new ErroApi({ mensagem: `${metodo} ${caminho} ${detalhe}`, ...(status === undefined ? {} : { status }) })
-        // Only transient failures leave this effect: a network error or a 429/5xx answer.
         const attempt = http.execute(request).pipe(
           Effect.mapError((e) => falhou(`falhou: ${e.message}`)),
           Effect.flatMap((resposta) =>
@@ -144,7 +135,6 @@ export const githubLive = (acesso: Acesso): Layer.Layer<GitHub, never, HttpClien
           })),
         )
 
-      // Pages of 100 until a short page, or until `maxPaginas`.
       const paginado = <S extends Schema.Constraint & { readonly DecodingServices: never }>(
         item: S,
         caminho: string,
@@ -164,7 +154,7 @@ export const githubLive = (acesso: Acesso): Layer.Layer<GitHub, never, HttpClien
         lerPr: (numero) => ler(PrDaApi, `/repos/${acesso.repo}/pulls/${numero}`),
 
         lerArquivos: (numero) =>
-          // The API lists at most MAX_ARQUIVOS_API files: asking for the page after that answers 422.
+          // Asking for the page after MAX_ARQUIVOS_API files answers 422.
           paginado(ArquivoDaApi, `/repos/${acesso.repo}/pulls/${numero}/files`, MAX_ARQUIVOS_API / 100).pipe(
             Effect.map((as) =>
               as.map((a) => ({
@@ -185,9 +175,8 @@ export const githubLive = (acesso: Acesso): Layer.Layer<GitHub, never, HttpClien
           return pedir("GET", caminho).pipe(
             Effect.catchTag("ErroApi", onDenied),
             Effect.flatMap(Option.match({
-              // A 404 is "no config" only if the token can read the repo's contents: a token without
-              // contents access also gets 404, and must not turn every rule off silently. The probe
-              // reads the base commit object (no diff), which needs contents: read (the repo itself only needs metadata).
+              // GitHub also answers 404 to a token without contents access, which must not turn every
+              // rule off. Reading the base commit needs contents: read; the repo itself only needs metadata.
               onNone: () =>
                 pedir("GET", `/repos/${acesso.repo}/git/commits/${baseSha}`).pipe(
                   Effect.catchTag("ErroApi", onDenied),

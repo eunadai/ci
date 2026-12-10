@@ -1,13 +1,4 @@
-# Reusable check that new code names things in English: on a PR, every identifier the diff adds
-# (in code, keys and routes without spaces, and the names of new files) is split into words, and a
-# word cspell does not know in English but knows in pt-BR is reported. Comments, prose strings, i18n
-# files, docs and lockfiles are never checked, and an identifier the base already has is legacy and
-# does not count. It writes the commit status «identifiers» on the PR head and, by default, only
-# warns: `block: true` makes a new finding fail. `.github/identifiers.json` (extra words, ignored
-# globs) is read from the base branch, so a PR cannot allow its own words.
 # The caller grants: contents read, statuses write.
-#
-# cspell and its dictionaries are pinned by dist/identifiers/package-lock.json (integrity hashes).
 name: Identificadores em inglês
 
 on:
@@ -40,7 +31,7 @@ jobs:
             exit 1
           fi
 
-      # The head itself, not the merge commit, with history for the merge base and the base's files.
+      # The head, not the merge commit, with history for the merge base and the base's files.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: projeto

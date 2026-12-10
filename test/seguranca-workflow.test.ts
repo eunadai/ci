@@ -31,15 +31,13 @@ describe("seguranca.yml", () => {
     expect(req).toMatch(/^semgrep==\d+\.\d+\.\d+ \\$/m)
   })
 
-  // Contract: the flag the workflow promises callers.
   it("os dois scans do OSV leem lockfile mesmo coberto pelo .gitignore", () => {
     const run = stepScript("seguranca.yml", "OSV-Scanner")
     expect(run.match(/scan source -r --no-ignore /g)?.length).toBe(2)
   })
 })
 
-// Edge integration: the "Preparar o diff" script against a real git repo. It uses `mapfile`, so it
-// needs bash 4+ (macOS ships 3.2; CI runs it).
+// The script uses `mapfile`, so this needs bash 4+ (macOS ships 3.2).
 describe("seguranca.yml, passo Preparar o diff", () => {
   const prepare = (base: Record<string, string>, pr: Record<string, string>) => {
     const root = mkdtempSync(join(tmpdir(), "seguranca-diff-"))

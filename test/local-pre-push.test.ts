@@ -1,7 +1,4 @@
-// The pre-push hook end to end, through the built bin (dist/local-checks.mjs, which CI keeps in step
-// with src/): the README's `prepare` line wires it, and a real `git push` to a bare remote is blocked
-// when the gate would fail what is being sent — whatever the checkout's HEAD is. No cspell here, so the
-// identifiers check is the "not installed" case: a warning, never a block.
+// Runs the built bin (dist/local-checks.mjs), so a change in src/ needs `npm run build` first.
 import { describe, expect, it } from "@effect/vitest"
 import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -14,7 +11,6 @@ import { branchesToCheck } from "../src/local/push.js"
 const BIN = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "local-checks.mjs")
 const README = join(dirname(fileURLToPath(import.meta.url)), "..", "README.md")
 
-// The `prepare` script of the README's recipe, as a project copies it.
 const recipe = (): string => {
   const m = /"prepare": "((?:[^"\\]|\\.)*)"/.exec(readFileSync(README, "utf8"))
   if (m === null) throw new Error("README sem o script prepare")
@@ -42,7 +38,6 @@ const env = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
   return e
 }
 
-// The hook's stdout and stderr both reach the terminal; `out` has the two together.
 const sh = (cwd: string, script: string, extra: NodeJS.ProcessEnv = {}) => {
   const r = spawnSync("sh", ["-c", script], { cwd, env: env(extra), encoding: "utf8" })
   return { status: r.status, stderr: r.stderr, out: r.stdout + r.stderr }
@@ -50,8 +45,6 @@ const sh = (cwd: string, script: string, extra: NodeJS.ProcessEnv = {}) => {
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `x${i}`).join("\n") + "\n"
 
-// A clone of a bare remote whose main has a gate config with a limit of 10 lines, the bin installed
-// in node_modules/.bin, `small` (3 lines) and `big` (50 lines) branches, and small checked out.
 const project = () => {
   const dir = temp()
   const remote = join(dir, "origin.git")
@@ -91,8 +84,6 @@ const project = () => {
   return { work, remote, binDir, git, push, onRemote, hook: join(work, ".git", "hooks", "pre-push") }
 }
 
-// The project with the hook wired the way the README says: the `prepare` line, run by the package
-// manager with node_modules/.bin on the PATH.
 const wired = () => {
   const p = project()
   const r = sh(p.work, recipe(), { PATH: `${p.binDir}:${NODE_DIR}:/usr/bin:/bin` })
@@ -131,7 +122,6 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
     const p = wired()
     const big = p.git("rev-parse", "big")
 
-    // On small, a sha and another branch send big: the old hooks, which checked HEAD, let both through.
     const bySha = p.push(`${big}:refs/heads/by-sha`)
     expect(bySha.status).not.toBe(0)
     expect(bySha.out).toContain("O PR soma 50 linhas de lógica, acima do limite de 10.")
@@ -148,19 +138,16 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
     expect(head.out).toContain("pre-push: x (")
     expect(p.onRemote("x")).toBe(false)
 
-    // The small branch goes, with a warning that cspell is not installed.
     p.git("switch", "-q", "small")
     const small = p.push("small")
     expect(small.status).toBe(0)
     expect(small.out).toContain("⚠️ **Identificadores em inglês:** não rodou")
     expect(p.onRemote("small")).toBe(true)
 
-    // A push to the remote's path, not its name, uses the default base.
     const byPath = sh(p.work, `git push ${p.remote} small:refs/heads/by-path`)
     expect(byPath.status).toBe(0)
     expect(byPath.out).toContain("Base origin/main")
 
-    // A remote HEAD that points to a pruned branch falls back to the default base too.
     p.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
     const dangling = p.push("small:refs/heads/dangling")
     expect(dangling.status).toBe(0)
@@ -177,13 +164,11 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
     p.git("tag", "v9", "big")
     expect(p.push("v9").status).toBe(0)
 
-    // With no branch to check, an invalid package.json is never read.
     writeFileSync(join(p.work, "package.json"), "{ broken")
     p.git("tag", "v10", "big")
     expect(p.push("v10").status).toBe(0)
     expect(p.push("--no-verify big:refs/heads/gone").status).toBe(0)
     expect(p.push(":gone").status).toBe(0)
-    // A branch still reads it, and fails with the reason.
     const branch = p.push("small:refs/heads/after-broken")
     expect(branch.status).not.toBe(0)
     expect(branch.out).toContain("package.json não é JSON válido")
@@ -196,11 +181,9 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
     expect(r.out).toContain("LOCAL_CHECKS_SKIP_SIZE: a contagem do portão foi pulada; o identifiers roda.")
     expect(r.out).toContain("**Identificadores em inglês:**")
     expect(r.out).not.toContain("linhas de lógica")
-    // Only "1" skips it.
     expect(p.push("big:refs/heads/big2", { LOCAL_CHECKS_SKIP_SIZE: "0" }).status).not.toBe(0)
   })
 
-  // Contract: without `localChecks.comments`, the pre-push prints and blocks exactly as before.
   it("o comments só roda no pre-push com localChecks.comments, e aí um achado barra", () => {
     const p = wired()
     p.git("switch", "-q", "-c", "long", "main")
@@ -228,15 +211,12 @@ describe("o pre-push confere o que está sendo enviado, não o HEAD", () => {
   })
 })
 
-// The hook is one file for every worktree of a clone, and it calls the bin of the worktree that pushes.
-// A worktree whose node_modules still has the v1.10.0 bin (no `pre-push`) must not be blocked by it.
 describe("um worktree com o bin antigo (sem o pre-push)", () => {
-  // What the v1.10.0 bin does with `pre-push`: it reads the word as a check name, prints this, exits 2.
+  // Mimics a bin without `pre-push`: it takes the word for a check name and exits 2.
   const oldBin = (exit: number, message: string) =>
     ["#!/bin/sh", `echo ${JSON.stringify(message)} >&2`, `exit ${exit}`, ""].join("\n")
   const OLD_MESSAGE = "local-checks: check desconhecido: pre-push, origin, /remote\n\nuso: local-checks [identifiers] [portao]"
 
-  // A second worktree of the project, with its own node_modules/.bin/local-checks.
   const secondWorktree = (p: ReturnType<typeof wired>, bin: string) => {
     const wt = join(temp(), "wt")
     p.git("worktree", "add", "-q", wt, "big")
@@ -251,7 +231,6 @@ describe("um worktree com o bin antigo (sem o pre-push)", () => {
     const p = wired()
     const old = secondWorktree(p, oldBin(2, OLD_MESSAGE))
     expect(existsSync(join(old.wt, ".git"))).toBe(true)
-    // One hook for both worktrees.
     expect(sh(old.wt, "git rev-parse --git-path hooks/pre-push").out.trim()).toContain(p.hook.replace(/\/pre-push$/, ""))
 
     const fromOld = old.push("big")
@@ -261,7 +240,6 @@ describe("um worktree com o bin antigo (sem o pre-push)", () => {
     expect(fromOld.stderr).not.toContain("check desconhecido")
     expect(p.onRemote("big")).toBe(true)
 
-    // The same hook, the new bin, a diff over the limit: blocked.
     const fromNew = p.push("big:refs/heads/big-new")
     expect(fromNew.status).not.toBe(0)
     expect(fromNew.out).toContain("O PR soma 50 linhas de lógica, acima do limite de 10.")
@@ -273,7 +251,7 @@ describe("um worktree com o bin antigo (sem o pre-push)", () => {
     for (const [exit, message] of [[2, "local-checks: check desconhecido: portao"], [1, "boom"], [127, "node: not found"]] as const) {
       const wt = secondWorktree(p, oldBin(exit, message))
       const r = wt.push("big:refs/heads/x")
-      // git push reports its own code when a hook fails; the bin's output is what shows the cause.
+      // git push exits with its own code when a hook fails; the bin's output shows the cause.
       expect(r.status).not.toBe(0)
       expect(r.stderr).toContain(message)
       expect(r.stderr).not.toContain("não tem o pre-push")
@@ -283,7 +261,7 @@ describe("um worktree com o bin antigo (sem o pre-push)", () => {
   })
 
   it("o bin de verdade da v1.10.0 também passa, e o hook guarda o stdin para o bin novo", () => {
-    // Only when this clone has the tag: CI may check out without tags.
+    // CI may check out without tags.
     const tag = spawnSync("git", ["show", "v1.10.0:dist/local-checks.mjs"], { cwd: dirname(BIN), encoding: "utf8" })
     if (tag.status !== 0) return
     const p = wired()
@@ -291,7 +269,6 @@ describe("um worktree com o bin antigo (sem o pre-push)", () => {
     const r = old.push("big:refs/heads/by-v1-10")
     expect(r.status).toBe(0)
     expect(r.stderr).toContain("não tem o pre-push")
-    // The probe took no stdin from the new bin: it still read the refs and blocked.
     expect(p.push("big:refs/heads/by-new").status).not.toBe(0)
   })
 })

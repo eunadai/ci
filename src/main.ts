@@ -1,4 +1,3 @@
-// Entry point of dist/portao.mjs, run by .github/workflows/portao.yml.
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { appendFileSync, readFileSync } from "node:fs"

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Queue vs work time per runner, from the jobs of the runs created in the last <dias> days.
 # Usage: scripts/fila.sh <dias> <owner/repo>...
 set -euo pipefail
 dias="$1"; shift

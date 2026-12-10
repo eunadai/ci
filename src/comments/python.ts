@@ -1,6 +1,3 @@
-// The comments of Python files, from Python's own tokenizer: a `#` inside a string or a docstring is
-// never a comment, and docstrings are strings, so they are never judged. One python3 process reads
-// every file: JSON in on stdin, JSON out.
 import { spawnSync } from "node:child_process"
 import type { Comment } from "./scan.js"
 
@@ -21,7 +18,6 @@ for path, text in json.load(sys.stdin).items():
 json.dump(out, sys.stdout)
 `
 
-// Per file, its comments or why the tokenizer could not read it. Throws when python3 cannot run.
 export const pythonComments = (
   files: ReadonlyMap<string, string>,
   python = "python3",

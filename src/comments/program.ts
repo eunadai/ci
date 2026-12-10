@@ -6,7 +6,6 @@ import { annotations, passed, type Result, statusDescription, summary, type Unre
 import { CONFIG_PATH, type Finding, ignored, isGenerated, judge } from "./rules.js"
 import { type Comment, jsComments, languageOf, Unparsable } from "./scan.js"
 
-// The shape of .github/comments.json, read from the PR's base branch.
 export const Config = Schema.Struct({
   ticketPrefixes: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9]*$/)))),
   ignore: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -23,21 +22,15 @@ const decodeConfig = (raw: string | undefined): Effect.Effect<Config, CheckError
   )
 }
 
-// Everything the program reads from the runner, so tests can hand it in.
 export interface Environment {
   readonly block: boolean
-  // The PR's head; the status goes there.
   readonly headSha: string
-  // A PR from a fork: its token is read-only, so a 403 on the status is expected there.
+  // A fork's token is read-only, so a 403 on the status is expected there.
   readonly fork: boolean
   readonly runUrl: string
-  // `git diff -U0` from the merge base to the head.
   readonly diff: string
-  // .github/comments.json as it is on the base; undefined when it does not exist there.
   readonly config: string | undefined
-  // A file as it is on the head.
   readonly readFile: (path: string) => Effect.Effect<string, CheckError>
-  // The comments of the given Python files (path → text), or why the tokenizer could not read one.
   readonly python: (files: ReadonlyMap<string, string>) => Effect.Effect<ReadonlyMap<string, ReadonlyArray<Comment> | string>, CheckError>
   readonly log: (line: string) => void
   readonly appendSummary: (text: string) => void
@@ -80,8 +73,6 @@ export const result = (env: Environment): Effect.Effect<Result> =>
     Effect.catch((e) => Effect.succeed({ block: env.block, findings: [], unreadable: [], error: e.message } satisfies Result)),
   )
 
-// Annotations, summary and the «comments» status on the PR head. A failed write is a warning: the
-// verdict stands. The exception is a 403 outside a fork: the caller is missing `statuses: write`.
 export const program = (env: Environment): Effect.Effect<{ readonly ok: boolean }, never, GitHub> =>
   Effect.gen(function* () {
     const gh = yield* GitHub

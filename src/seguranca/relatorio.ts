@@ -1,9 +1,6 @@
-// Pure: the copy the security workflow writes (summary, annotations, status, comment). pt-BR, and
-// pinned by the tests: it is part of the contract.
 import { escaparDado, escaparPropriedade } from "../comando.js"
 import { type Achado, type Ferramenta, FERRAMENTAS, type NaLinha, type Situacao } from "./achados.js"
 
-// Hidden marker of the security comment, distinct from the gate's.
 export const MARCADOR_SEGURANCA = "<!-- seguranca:nadairafael/ci -->"
 
 export interface Resultado {
@@ -24,7 +21,6 @@ export const achadosDe = (r: Resultado): ReadonlyArray<Achado> =>
 
 const comErro = (r: Resultado): ReadonlyArray<Ferramenta> => FERRAMENTAS.filter((f) => r.situacoes[f]._tag === "Erro")
 
-// Blocks only with `bloquear`: then a new finding, or a tool that did not run, fails the run.
 export const aprovado = (r: Resultado): boolean => !r.bloquear || (achadosDe(r).length === 0 && comErro(r).length === 0)
 
 const contagem = (r: Resultado): string => {
@@ -35,7 +31,6 @@ const contagem = (r: Resultado): string => {
   return novo ? `${n} achados novos` : `${n} achados`
 }
 
-// The verdict in one line: shared by the summary title, the status and the comment.
 const frase = (r: Resultado): string => {
   const partes = [contagem(r)]
   const erros = comErro(r)
@@ -51,7 +46,7 @@ const titulo = (r: Resultado): string => {
   return `${emoji} **Segurança:** ${frase(r)}.`
 }
 
-// The commit status description: GitHub caps it at 140 characters.
+// GitHub caps a commit status description at 140 characters.
 export const descricaoStatus = (r: Resultado): string => {
   const texto = frase(r)
   return texto.length <= 140 ? texto : `${texto.slice(0, 139)}…`
@@ -83,7 +78,6 @@ const AVISO_NA_LINHA = (marcas: ReadonlyArray<NaLinha>) => {
   return `⚠️ Este PR adiciona supressão na linha (${lista}${resto}): precisa de olho humano. Ela já vale neste PR.`
 }
 
-// The step summary: the verdict, one row per tool, then one table per tool with findings.
 export const summary = (r: Resultado): string => {
   const linhas = [
     titulo(r),
@@ -115,8 +109,6 @@ export const summary = (r: Resultado): string => {
   return linhas.join("\n")
 }
 
-// One annotation per finding (on the file and line, shown in the PR's "Files changed"), and one per
-// tool that did not run. `::error` with `bloquear`, `::warning` otherwise. Never a secret's value.
 export const anotacoes = (r: Resultado): ReadonlyArray<string> => {
   const nivel = r.bloquear ? "error" : "warning"
   const deAchados = achadosDe(r).map((a) => {
@@ -131,7 +123,6 @@ export const anotacoes = (r: Resultado): ReadonlyArray<string> => {
     const s = r.situacoes[f]
     return s._tag === "Erro" ? [`::${nivel} title=Segurança::${escaparDado(`${NOME[f]} não rodou: ${s.motivo}`)}`] : []
   })
-  // Always a warning: a suppression is allowed, it only needs a human's eye.
   const deNaLinha = r.naLinha.map((m) =>
     `::warning file=${escaparPropriedade(m.arquivo)},line=${m.linha},title=${escaparPropriedade("Segurança: supressão na linha")}::${
       escaparDado(`Este PR adiciona «${m.marcador}» nesta linha: confira se a supressão é justa.`)
@@ -142,8 +133,6 @@ export const anotacoes = (r: Resultado): ReadonlyArray<string> => {
 
 const MAX_NO_COMENTARIO = 20
 
-// The pinned comment, written only with `bloquear`: on a failing run it says why (golden rule 1);
-// on a passing run it only replaces an earlier failing one.
 export const comentario = (r: Resultado, runUrl: string): string => {
   const linhas = [MARCADOR_SEGURANCA, titulo(r)]
   if (!aprovado(r)) {

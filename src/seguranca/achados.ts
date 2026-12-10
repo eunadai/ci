@@ -1,4 +1,3 @@
-// Pure: turns each tool's exit code and JSON output into findings. No services, no I/O.
 import { Option, Schema } from "effect"
 
 export type Ferramenta = "osv" | "semgrep" | "gitleaks"
@@ -14,14 +13,12 @@ export interface Achado {
   readonly link: string | undefined
 }
 
-// What happened to one tool in this run.
 export type Situacao =
   | { readonly _tag: "Rodou"; readonly achados: ReadonlyArray<Achado> }
-  | { readonly _tag: "Fora" } // not in the `ferramentas` input
-  | { readonly _tag: "Rascunho" } // semgrep on a draft PR
+  | { readonly _tag: "Fora" }
+  | { readonly _tag: "Rascunho" }
   | { readonly _tag: "Erro"; readonly motivo: string }
 
-// The raw output of one run of a tool: its exit code and its JSON report, as read from disk.
 export interface Saida {
   readonly exit: string | undefined
   readonly json: string | undefined
@@ -29,7 +26,6 @@ export interface Saida {
 
 const erro = (motivo: string): Situacao => ({ _tag: "Erro", motivo })
 
-// Checks the exit code against the codes the tool uses for "ran fine", then decodes the report.
 const decodificar = <S extends Schema.Constraint & { readonly DecodingServices: never }>(
   schema: S,
   saida: Saida,
@@ -55,8 +51,6 @@ const primeiraLinha = (texto: string, max = 200): string => {
   return l.length <= max ? l : `${l.slice(0, max - 1)}…`
 }
 
-// ---------- OSV-Scanner ----------
-
 const OsvSaida = Schema.Struct({
   results: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.Struct({
     source: Schema.Struct({ path: Schema.String }),
@@ -81,8 +75,8 @@ const OsvSaida = Schema.Struct({
 
 interface Vulneravel {
   readonly arquivo: string
-  readonly pacote: string // "<ecosystem>/<name>"
-  readonly ids: ReadonlyArray<string> // the group's ids plus aliases
+  readonly pacote: string
+  readonly ids: ReadonlyArray<string>
   readonly achado: Achado
 }
 
@@ -91,7 +85,7 @@ const relativo = (caminho: string, raiz: string): string => {
   return raiz !== "" && caminho.startsWith(prefixo) ? caminho.slice(prefixo.length) : caminho
 }
 
-// One finding per (lockfile, package, vulnerability group): a group joins the ids that are aliases.
+// An OSV group joins ids that are aliases of each other, so it is one finding.
 const vulneraveis = (saida: typeof OsvSaida.Type, raiz: string): ReadonlyArray<Vulneravel> =>
   (saida.results ?? []).flatMap((r) =>
     (r.packages ?? []).flatMap((p) =>
@@ -118,11 +112,9 @@ const vulneraveis = (saida: typeof OsvSaida.Type, raiz: string): ReadonlyArray<V
     )
   )
 
-// osv-scanner exits 1 when it finds vulnerabilities; 0 when it finds none.
+// osv-scanner exits 1 when it finds vulnerabilities.
 const OSV_OK = [0, 1]
 
-// In diff mode only what the head has and the base does not: same lockfile, same package, and no
-// id or alias in common. Without a base (full scan) everything in the head.
 export const situacaoOsv = (
   head: Saida,
   base: Saida | undefined,
@@ -145,8 +137,6 @@ export const situacaoOsv = (
   }
 }
 
-// ---------- Semgrep ----------
-
 const SemgrepSaida = Schema.Struct({
   results: Schema.Array(Schema.Struct({
     check_id: Schema.String,
@@ -166,8 +156,7 @@ const linkDaRegra = (metadata: unknown): string | undefined => {
   return link?.startsWith("https://") ? link : undefined
 }
 
-// With --baseline-commit semgrep already reports only what is new; without it, everything.
-// Without --error it exits 0 whether or not it finds something.
+// Without --error, semgrep exits 0 even when it finds something.
 export const situacaoSemgrep = (saida: Saida): Situacao => {
   const s = decodificar(SemgrepSaida, saida, [0])
   if (s._tag === "Erro") return erro(s.motivo)
@@ -185,10 +174,7 @@ export const situacaoSemgrep = (saida: Saida): Situacao => {
   }
 }
 
-// ---------- gitleaks ----------
-
-// Only the fields that say where and which rule. The report's Secret and Match are never read, even
-// though --redact already blanks them.
+// Never read the report's Secret or Match, even though --redact blanks them.
 const GitleaksSaida = Schema.Array(Schema.Struct({
   RuleID: Schema.String,
   Description: Schema.optionalKey(Schema.String),
@@ -198,7 +184,7 @@ const GitleaksSaida = Schema.Array(Schema.Struct({
   Fingerprint: Schema.optionalKey(Schema.String),
 }))
 
-// Run with --exit-code 0, so any other code is an error. The commit range already limits it to the PR.
+// gitleaks runs with --exit-code 0, so any other code is an error.
 export const situacaoGitleaks = (saida: Saida): Situacao => {
   const s = decodificar(GitleaksSaida, saida, [0])
   if (s._tag === "Erro") return erro(s.motivo)
@@ -223,26 +209,18 @@ export const situacaoGitleaks = (saida: Saida): Situacao => {
   }
 }
 
-// ---------- Suppression files ----------
-
-// The files through which a project silences a finding, plus any workflow (the caller). A PR that
-// touches any of them gets the human-eye warning; they only take effect from the base branch.
 const SUPRESSAO = new Set(["osv-scanner.toml", ".semgrepignore", ".gitleaksignore", ".gitleaks.toml"])
 
 export const sensiveis = (alterados: ReadonlyArray<string>): ReadonlyArray<string> =>
   alterados.filter((a) => SUPRESSAO.has(a.split("/").at(-1) ?? "") || a.startsWith(".github/workflows/"))
 
-// ---------- Inline suppressions added by the PR ----------
-
-// A line the PR added with `nosemgrep` / `nosem` or `gitleaks:allow`. It silences a finding in this
-// same PR, so it gets the human-eye warning.
 export interface NaLinha {
   readonly arquivo: string
   readonly linha: number
   readonly marcador: string
 }
 
-// Reads the "path<TAB>line<TAB>marker" lines the workflow's diff step writes.
+// The workflow's diff step writes these as "path<TAB>line<TAB>marker".
 export const supressoesNaLinha = (texto: string): ReadonlyArray<NaLinha> =>
   texto.split("\n").flatMap((l) => {
     const [arquivo, linha, marcador] = l.split("\t")

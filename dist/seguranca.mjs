@@ -27837,10 +27837,8 @@ var Config = Schema_exports.Struct({
       limite: Schema_exports.Int.check(Schema_exports.isGreaterThan(0)),
       ignorar: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
       labelAprovado: Schema_exports.optionalKey(Schema_exports.String),
-      // GitHub logins allowed to release the limit with the label. Absent: only the repo owner.
-      // Needed when the repo belongs to an organization, whose login is never a label's actor.
+      // Needed in an organization's repo: the org is the owner, and it never applies a label.
       aprovadores: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.NonEmptyString).check(Schema_exports.isNonEmpty())),
-      // Which lines count toward the limit. Absent: added and deleted lines (CONTAR_PADRAO).
       contar: Schema_exports.optionalKey(Schema_exports.Literals(["adicionadas", "adicionadas-e-removidas"]))
     })
   ),
@@ -27954,7 +27952,7 @@ var githubLive = (acesso) => Layer_exports.effect(
     return GitHub.of({
       lerPr: (numero) => ler(PrDaApi, `/repos/${acesso.repo}/pulls/${numero}`),
       lerArquivos: (numero) => (
-        // The API lists at most MAX_ARQUIVOS_API files: asking for the page after that answers 422.
+        // Asking for the page after MAX_ARQUIVOS_API files answers 422.
         paginado(ArquivoDaApi, `/repos/${acesso.repo}/pulls/${numero}/files`, MAX_ARQUIVOS_API / 100).pipe(
           Effect_exports.map(
             (as4) => as4.map((a) => ({
@@ -27975,9 +27973,8 @@ var githubLive = (acesso) => Layer_exports.effect(
         return pedir("GET", caminho).pipe(
           Effect_exports.catchTag("ErroApi", onDenied),
           Effect_exports.flatMap(Option_exports.match({
-            // A 404 is "no config" only if the token can read the repo's contents: a token without
-            // contents access also gets 404, and must not turn every rule off silently. The probe
-            // reads the base commit object (no diff), which needs contents: read (the repo itself only needs metadata).
+            // GitHub also answers 404 to a token without contents access, which must not turn every
+            // rule off. Reading the base commit needs contents: read; the repo itself only needs metadata.
             onNone: () => pedir("GET", `/repos/${acesso.repo}/git/commits/${baseSha}`).pipe(
               Effect_exports.catchTag("ErroApi", onDenied),
               Effect_exports.flatMap(Option_exports.match({

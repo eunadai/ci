@@ -1,11 +1,9 @@
-// Bundles each entry into one file with no runtime dependencies, so the reusable workflows run it
-// without npm install. dist/ is committed; CI fails when it is stale.
+// The reusable workflows run dist/ without npm install, so each bundle is self-contained and committed.
 import { build } from "esbuild"
 import { chmodSync } from "node:fs"
 
 const BANNER = "// Gerado por esbuild.mjs a partir de src/. Não edite à mão."
 
-// The third field marks a bin (package.json): it gets a shebang and the executable bit.
 const entradas = [
   ["src/main.ts", "dist/portao.mjs"],
   ["src/seguranca/main.ts", "dist/seguranca.mjs"],

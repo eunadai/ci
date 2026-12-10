@@ -44,8 +44,6 @@ export GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout
 now() { date +%Y-%m-%dT%H:%M:%S; }
 state_file() { printf '%s/%s' "$state_dir" "$(printf '%s\t%s' "$1" "$2" | cksum | tr -s ' ' '-')"; }
 
-# record <repo> <branch> <OK|SKIP|FAIL> <detail>: OK is always logged; SKIP and FAIL only when the
-# detail differs from the last one recorded for that repo and branch.
 record() {
   local repo=$1 branch=$2 status=$3 detail=$4 file
   file=$(state_file "$repo" "$branch")
@@ -61,7 +59,6 @@ record() {
   printf '%s %-4s %s %s: %s\n' "$(now)" "$status" "$repo" "$branch" "$detail" >>"$log_file"
 }
 
-# A rebase, merge, cherry-pick, revert or bisect in any worktree: the refs are mid-change.
 operation_in_progress() {
   local common d
   common=$(git -C "$1" rev-parse --git-common-dir) || return 0
@@ -76,11 +73,9 @@ operation_in_progress() {
   return 1
 }
 
-# mirrors_remote <repo> <worktree> <ref> <the ref its upstream has on the remote>: a linked worktree
-# is usually an agent's, on a branch of its own, and is left alone. One that only mirrors a remote
-# branch (it follows the remote branch of its own name, and no tracked file has an uncommitted change)
-# is safe to fast-forward. The folder must still be this clone's, with that branch open: a stale entry
-# whose folder now belongs to another checkout or another clone would move the wrong branch.
+# A linked worktree is left alone unless it only mirrors its remote branch with no tracked changes.
+# Its folder must still be this clone's, with that branch open: a stale entry would move the wrong
+# branch of another checkout.
 mirrors_remote() {
   local common changes
   [ "$4" = "$3" ] || return 1
@@ -94,12 +89,9 @@ mirrors_remote() {
 
 sync_repo() {
   local repo=$1 out sig sig_file worktrees main_wt ref up remote_ref counts ahead behind name wt
-  # Only a clone's own root: not a folder inside one, and not a linked worktree (its .git is a file),
-  # whose branches the main clone already covers.
+  # A linked worktree's .git is a file; the main clone already covers its branches.
   [ -d "$repo/.git" ] || return 0
 
-  # Cheap check: where every remote's refs point. Unchanged since the last fetch, and not a full
-  # pass, means there is nothing new to bring in.
   sig_file=$(state_file "$repo" "#remote")
   if out=$(for r in $(git -C "$repo" remote); do git -C "$repo" ls-remote --heads --tags "$r" || exit 1; done 2>&1); then
     sig=$(printf '%s' "$out" | cksum)
@@ -123,7 +115,6 @@ sync_repo() {
     return 0
   fi
 
-  # "<ref>\t<worktree path>" for every branch checked out somewhere; the first worktree is the main one.
   worktrees=$(git -C "$repo" worktree list --porcelain | awk '/^worktree /{p=substr($0,10)} /^branch /{print substr($0,8) "\t" p}')
   main_wt=$(git -C "$repo" worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')
 
@@ -145,7 +136,7 @@ sync_repo() {
     elif [ $dry_run = 1 ]; then
       record "$repo" "$name" OK "would fast-forward $behind commit(s)${wt:+ (checked out; skipped if uncommitted changes are in the way)}"
     elif [ -z "$wt" ]; then
-      # fetch into a local branch refuses anything but a fast-forward, and branches checked out anywhere.
+      # fetch into a local branch refuses non-fast-forwards and branches checked out anywhere.
       if out=$(git -C "$repo" fetch --quiet . "$up:$ref" 2>&1); then
         record "$repo" "$name" OK "fast-forward $behind commit(s)"
       else
@@ -188,7 +179,6 @@ run_all() {
     case $pattern in "~"*) pattern=$HOME${pattern#\~} ;; esac
     for path in $pattern; do
       [ -d "$path/.git" ] || continue
-      # Repos share nothing, so they sync side by side, $jobs at a time.
       while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do sleep 0.2; done
       sync_repo "${path%/}" &
     done

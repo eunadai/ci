@@ -5,7 +5,6 @@ import { type Config, LABEL_APROVADO_PADRAO } from "./config.js"
 import { GitHub, PrDaApi } from "./github.js"
 import { comentario, descricaoStatus, summary } from "./relatorio.js"
 
-// Everything the program reads from the runner, so tests can hand it in.
 export interface Ambiente {
   readonly evento: string
   readonly payload: unknown
@@ -14,20 +13,14 @@ export interface Ambiente {
   readonly dono: string
   readonly runUrl: string
   readonly prNumero: string | undefined
-  // workflow_dispatch only: the PR head the dispatch is for. Lets a caller dispatch on its default
-  // branch (where the App's environment lives) and still never pass a head that moved.
   readonly prSha: string | undefined
-  // GITHUB_REF: the ref the run is on (refs/heads/<branch> on workflow_dispatch).
   readonly runRef: string
-  // The run holds the App's token, so its `portao` status is the one a ruleset trusts.
   readonly statusFromApp: boolean
-  // The caller asked for the App (app-client-id) and no App token came out: the gate fails and says why.
   readonly appSemToken?: string | undefined
   readonly log: (linha: string) => void
   readonly anexarSummary: (texto: string) => void
 }
 
-// The commit a dispatched run is for: the `sha` input when given, otherwise the run's own commit.
 const shaDoRun = (amb: Ambiente): string => amb.prSha ?? amb.sha
 
 class Motivo extends Data.TaggedError("Motivo")<{ readonly mensagem: string }> {}
@@ -61,10 +54,9 @@ export const programa = (amb: Ambiente): Effect.Effect<{ readonly ok: boolean },
       return yield* publicar(amb, r, undefined, undefined, amb.evento === "workflow_dispatch" ? shaDoRun(amb) : amb.sha)
     }
     const pr = lido.success
-    // Two dispatches the gate refuses without touching the PR (no comment, no status). Without the
-    // `sha` input, a run off the PR's branch would judge a commit that is not the head (with the App,
-    // the run's commit must be the head itself: a fork's branch can share the base's name); with the
-    // App, a run off the PR's base would write a trusted status from a config the base never had.
+    // Refused with no comment or status. Without `sha`, a run off the PR's branch would judge a commit
+    // that is not the head (a fork's branch can share the base's name); with the App, a run off the
+    // base would write a trusted status from a config the base never had.
     if (amb.evento === "workflow_dispatch") {
       const onPrBranch = !amb.statusFromApp && amb.runRef === `refs/heads/${pr.head.ref}`
       if (amb.prSha === undefined && amb.sha !== pr.head.sha && !onPrBranch) {
@@ -77,8 +69,8 @@ export const programa = (amb: Ambiente): Effect.Effect<{ readonly ok: boolean },
         return yield* publicar(amb, falhaSemPr(motivo), undefined, undefined, "")
       }
     }
-    // A dispatched run for a head that has since moved judges an old commit: its failure goes on that
-    // commit, and it leaves the comment alone, so it never overwrites the verdict on the new head.
+    // A run for a head that has since moved fails on that old commit and leaves the comment alone,
+    // so it never overwrites the verdict on the new head.
     const obsoleto = amb.evento === "workflow_dispatch" && pr.head.sha !== shaDoRun(amb)
     const numero = obsoleto ? undefined : pr.number
     const alvo = obsoleto ? shaDoRun(amb) : pr.head.sha
@@ -119,7 +111,6 @@ export const programa = (amb: Ambiente): Effect.Effect<{ readonly ok: boolean },
     return yield* publicar(amb, avaliado.r, avaliado.config, numero, alvo)
   })
 
-// Comment, commit status, annotations and summary. A failed write is a warning: the verdict stands.
 const publicar = (amb: Ambiente, r: Resultado, config: Config | undefined, numero: number | undefined, sha: string) =>
   Effect.gen(function* () {
     const gh = yield* GitHub

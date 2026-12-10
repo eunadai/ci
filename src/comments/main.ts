@@ -1,4 +1,3 @@
-// Entry point of dist/comments.mjs, run by .github/workflows/comments.yml in the project's checkout.
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { appendFileSync } from "node:fs"

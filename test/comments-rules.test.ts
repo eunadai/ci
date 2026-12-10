@@ -1,4 +1,3 @@
-// Pure rules of the comments check, through `judge` on comments the real parsers read.
 import { describe, expect, it } from "@effect/vitest"
 import { pythonComments } from "../src/comments/python.js"
 import { history, isGenerated, judge } from "../src/comments/rules.js"
@@ -6,7 +5,6 @@ import { type Comment, jsComments, languageOf } from "../src/comments/scan.js"
 
 const lines = (text: string) => text.split("\n").length
 
-// The findings as `rule match @line`; `added` defaults to every line of the file.
 const check = (file: string, text: string, added?: ReadonlyArray<number>, prefixes: ReadonlyArray<string> = []) => {
   const language = languageOf(file)!
   const comments: ReadonlyArray<Comment> = language === "python"

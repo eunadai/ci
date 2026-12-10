@@ -1,12 +1,12 @@
 import { ARQUIVOS_SENSIVEIS, type Config, CONTAR_PADRAO, IGNORAR_PADRAO, LABEL_APROVADO_PADRAO, SEMPRE_CONTA } from "./config.js"
 import { casaAlgum } from "./glob.js"
 
-// The most files the "list pull request files" endpoint returns (github.ts stops there).
+// GitHub's "list pull request files" endpoint returns at most this many.
 export const MAX_ARQUIVOS_API = 3000
 
 export interface Arquivo {
   readonly filename: string
-  // Set on renames: a rename touches both paths, so moving code into docs/ is not a docs-only PR.
+  // A rename touches both paths, so moving code into docs/ is not a docs-only PR.
   readonly previous_filename?: string | undefined
   readonly additions: number
   readonly deletions: number
@@ -19,7 +19,7 @@ export interface Entrada {
   readonly autor: string
   readonly headRef: string
   readonly headSha: string
-  // Given only on workflow_dispatch: a run started for an older head never passes a newer one.
+  // Only on workflow_dispatch: a run started for an older head must never pass a newer one.
   readonly shaDoRun?: string | undefined
   readonly changedFiles: number
   readonly arquivos: ReadonlyArray<Arquivo>
@@ -39,13 +39,11 @@ export interface Resultado {
 const caminhos = (a: Arquivo): ReadonlyArray<string> =>
   a.previous_filename === undefined ? [a.filename] : [a.filename, a.previous_filename]
 
-// A verdict with no count: the gate could not judge the PR, and says why.
 export const falha = (motivo: string): Resultado => ({
   ok: false, motivos: [motivo], contados: [], aprovado: false, tipo: "normal", sensiveis: [],
 })
 
-// Whether the label's last applier may release the limit: one of `aprovadores` (logins compare
-// case-insensitively, as GitHub's do) when the config lists them, otherwise the repo owner.
+// GitHub logins are case-insensitive.
 export const aplicadaPorAprovador = (
   aplicadaPor: string | undefined,
   dono: string,
