@@ -1,0 +1,50 @@
+name: Medida semanal
+
+on:
+  schedule:
+    - cron: "0 9 * * 5"
+  workflow_dispatch:
+
+concurrency:
+  group: medida
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Medir e gravar no ramo measures
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MEASURE_GITHUB_TOKEN: ${{ secrets.MEASURE_GITHUB_TOKEN }}
+          MEASURE_GITHUB_TOKEN_EUNADAI: ${{ secrets.MEASURE_GITHUB_TOKEN_EUNADAI }}
+          MEASURE_GITHUB_TOKEN_DIMAS_TIMMERS: ${{ secrets.MEASURE_GITHUB_TOKEN_DIMAS_TIMMERS }}
+          MEASURE_GITHUB_TOKEN_ELEFANTELETRADO: ${{ secrets.MEASURE_GITHUB_TOKEN_ELEFANTELETRADO }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          OUT_DIR: measures
+        run: |
+          set -euo pipefail
+          # The push token goes through git's environment config, so no command line carries it.
+          basic=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
+          if ! git clone --quiet --depth 1 --branch measures "https://github.com/$REPO.git" measures; then
+            git init --quiet -b measures measures
+            git -C measures remote add origin "https://github.com/$REPO.git"
+          fi
+          node dist/measure.mjs
+          cd measures
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Medida de $(date -u +%F)"
+          git push --quiet origin HEAD:measures

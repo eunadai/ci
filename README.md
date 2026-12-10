@@ -193,6 +193,22 @@ jobs:
 
 Um run pulado por falta de mudança termina verde, e um run que falhou continua rodando nos dias seguintes até passar, comentando na mesma issue.
 
+## Medida semanal (`measure.yml`)
+
+Toda sexta às 06:00 (horário de Brasília), mede o que o fluxo dos agentes produz e grava no ramo `measures`: um `AAAA-MM-DD.json` por semana e um `README.md` com a mudança desde a semana anterior. Os repositórios e os padrões ficam em [`measure.json`](measure.json).
+
+- **O que os agentes recebem:** o tamanho das regras, dos `AGENTS.md`, das skills e do workflow dos grupos, e quantos remendos datados há neles.
+- **Tickets assinados:** quantos ganharam `ok-eng` na semana, a mediana de palavras e quantos ditam testes em vez de dizer o resultado.
+- **Repositórios:** teste por lógica, maior arquivo de teste, tamanho das instruções e, dos PRs mergeados na semana, o tempo do aberto ao merge, quantos foram refeitos depois de abertos e quantos têm mais que o dobro de teste que de lógica.
+
+Um item que falha vira uma linha «não deu para medir» e o resto segue. Segredos do repositório:
+
+| Segredo | Para quê |
+| -- | -- |
+| `MEASURE_GITHUB_TOKEN` | leitura de conteúdo e PRs dos repositórios medidos |
+| `MEASURE_GITHUB_TOKEN_<DONO>` | opcional, um por dono quando o token é fine-grained (`EUNADAI`, `DIMAS_TIMMERS`, `ELEFANTELETRADO`) |
+| `LINEAR_API_KEY` | leitura dos tickets do time PES |
+
 ## Segurança (`seguranca.yml`)
 
 Roda três ferramentas de código aberto nas máquinas do GitHub (`ubuntu-latest`), sem code scanning:

@@ -1,0 +1,32 @@
+{
+  "repos": [
+    "eunadai/biblia-app",
+    "eunadai/biblia-website",
+    "dimas-timmers/rara-paciente",
+    "dimas-timmers/raras-site",
+    "dimas-timmers/pascal-browser",
+    "dimas-timmers/pascal-backend",
+    "elefanteletrado/site-institucional",
+    "eunadai/canvas",
+    "eunadai/raras-insta",
+    "eunadai/nadair",
+    "eunadai/mov"
+  ],
+  "codeExtensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".swift", ".kt", ".go", ".rs"],
+  "testGlobs": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/testes/**", "**/__tests__/**", "**/e2e/**", "**/test_*.py", "**/*_test.py"],
+  "skipGlobs": ["docs/**", "**/generated/**", "**/gerado/**", "prototipo/**", "**/dist/**", "**/build/**", "**/vendor/**", "**/Pods/**", "**/migrations/**", "**/*.d.ts", "**/*.min.js"],
+  "instructionGlobs": ["**/CLAUDE.md", "**/AGENTS.md"],
+  "team": {
+    "repo": "eunadai/fluxo-t3-openbot",
+    "rules": "openbot/docs/*.md",
+    "agents": "openbot/agentes/*/AGENTS.md",
+    "skills": "openbot/skills/**/*.md",
+    "workflow": "workflow/ticket-group.ts",
+    "datedPatch": "Nadai,\\s*\\d{1,2}/\\d{1,2}"
+  },
+  "tickets": {
+    "team": "PES",
+    "signedLabel": "ok-eng",
+    "dictatesTests": ["um teste por", "cada (regra|caso|linha|critério)[^.\\n]{0,40} tem (um )?teste", "\\btestes? \\d+\\b", "\\btest \\d+\\b", "^#{1,4}\\s*testes\\s*$"]
+  }
+}
