@@ -13,10 +13,10 @@
     "check:dist": "npm run build && git diff --exit-code dist/"
   },
   "dependencies": {
-    "@babel/parser": "8.1.3",
     "effect": "4.1.4"
   },
   "devDependencies": {
+    "@babel/parser": "8.1.3",
     "@effect/vitest": "4.1.4",
     "@types/node": "26.6.6",
     "esbuild": "0.28.2",
