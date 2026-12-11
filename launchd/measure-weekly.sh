@@ -5,6 +5,9 @@ export PATH=/opt/homebrew/bin:/usr/bin:/bin
 base=$HOME/.measure
 remote=https://github.com/eunadai/ci.git
 mkdir -p "$base"
+# Both name private repositories, so they live only here: the config and the repo the measures go to.
+config=$base/measure.json
+measures_remote=$(<"$base/measures-remote")
 
 if [[ -d $base/ci ]]; then
   git -C "$base/ci" fetch --quiet origin "${MEASURE_REF:-main}"
@@ -14,9 +17,9 @@ else
 fi
 
 rm -rf "$base/measures"
-if ! git clone --quiet --depth 1 --branch measures "$remote" "$base/measures" 2>/dev/null; then
-  git init --quiet -b measures "$base/measures"
-  git -C "$base/measures" remote add origin "$remote"
+if ! git clone --quiet --depth 1 "$measures_remote" "$base/measures" 2>/dev/null; then
+  git init --quiet -b main "$base/measures"
+  git -C "$base/measures" remote add origin "$measures_remote"
 fi
 
 MEASURE_GITHUB_TOKEN=$(gh auth token)
@@ -27,9 +30,9 @@ if [[ -r $base/linear-key ]]; then
 fi
 
 cd "$base/ci"
-OUT_DIR="$base/measures" nice -n 19 node dist/measure.mjs
+MEASURE_CONFIG=$config OUT_DIR="$base/measures" nice -n 19 node dist/measure.mjs
 
 cd "$base/measures"
 git add -A
 git commit --quiet -m "Medida de $(date +%F)"
-git push --quiet origin HEAD:measures
+git push --quiet origin HEAD:main

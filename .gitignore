@@ -1,2 +1,5 @@
 node_modules/
 .superpowers/
+
+# The real measure config names private repositories: it lives only on the machine that measures.
+measure.json
