@@ -1,0 +1,43 @@
+# The caller grants: contents read.
+name: Tetos
+
+on:
+  workflow_call:
+    inputs:
+      ci-ref:
+        description: Ref do eunadai/ci de onde vem o dist/limits.mjs
+        type: string
+        default: v1
+      timeout:
+        description: Minutos do job
+        type: number
+        default: 5
+
+jobs:
+  limits:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout }}
+    steps:
+      # The head, with history, so the base's caps can be read for the comparison.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: projeto
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: eunadai/ci
+          ref: ${{ inputs.ci-ref }}
+          path: .limits-ci
+          sparse-checkout: dist
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+
+      - name: Tetos
+        working-directory: projeto
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node ../.limits-ci/dist/limits.mjs

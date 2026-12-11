@@ -9,6 +9,7 @@ const entradas = [
   ["src/seguranca/main.ts", "dist/seguranca.mjs"],
   ["src/identifiers/main.ts", "dist/identifiers.mjs"],
   ["src/comments/main.ts", "dist/comments.mjs"],
+  ["src/limits/main.ts", "dist/limits.mjs"],
   ["src/measure/main.ts", "dist/measure.mjs"],
   ["src/local/main.ts", "dist/local-checks.mjs", true],
 ]

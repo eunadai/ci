@@ -413,6 +413,34 @@ Opcional, e lido do **branch base** do PR: um PR não consegue se liberar. O por
 
 Para pegar o achado antes do push, veja [Checks locais](#checks-locais-antes-do-push-local-checks).
 
+## Tetos de tamanho (`limits.yml`)
+
+Cada caminho ganha um teto em bytes ou em linhas não vazias, somadas por pasta. O check reprova o PR que passa de um teto, e também o que sobe ou apaga um teto que já estava na base: teto só desce. Um caminho que ainda não existe passa.
+
+`.github/limits.json`, lido do head e comparado com o da base:
+
+```json
+{
+  "WORKFLOW.md": { "maxBytes": 8192 },
+  "src": { "maxLines": 800 }
+}
+```
+
+O caller:
+
+```yaml
+name: Tetos
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  limits:
+    uses: eunadai/ci/.github/workflows/limits.yml@v1
+```
+
 ## Checks locais, antes do push (`local-checks`)
 
 O `identifiers`, o `comments` e a contagem do portão também rodam no clone, sem token do GitHub e sem rede. O `local-checks` compara a branch com a base do mesmo jeito que as Actions comparam o PR: do merge base ao head, com o `.github/identifiers.json`, o `.github/comments.json` e o `.github/portao.json` lidos da base. Ele imprime o mesmo summary que a Action escreveria e sai com `1` quando um check reprova. Assim o erro aparece antes do push, e não depois de mais uma volta de CI.
