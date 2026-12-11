@@ -14,7 +14,14 @@ export interface MeasureConfig {
     readonly workflow: string
     readonly datedPatch: string
   }
-  readonly tickets: { readonly team: string; readonly signedLabel: string; readonly dictatesTests: ReadonlyArray<string> }
+  readonly tickets: {
+    readonly team: string
+    readonly signedLabel: string
+    readonly dictatesTests: ReadonlyArray<string>
+    // The states in which a ticket was given as ready, and the one it goes back to when it was not.
+    readonly ready?: ReadonlyArray<string>
+    readonly working?: string
+  }
 }
 
 export type Kind = "test" | "logic" | "other"
@@ -97,6 +104,23 @@ export const ticketStats = (descriptions: ReadonlyArray<string>, dictatesTests: 
     wordsMedian: median(descriptions.map((text) => text.split(/\s+/u).filter(Boolean).length)),
     dictatingShare: share(dictating, descriptions.length),
   }
+}
+
+export interface FlowStats {
+  readonly finished: number
+  readonly returnedShare: number | null
+}
+
+export interface Transition {
+  readonly from: string | null
+  readonly to: string | null
+}
+
+// A ticket is reworked when it goes back to work after it was given as ready. A commit after the PR opened
+// says less: where the review runs on the open PR, every finding is one.
+export const flowStats = (histories: ReadonlyArray<ReadonlyArray<Transition>>, ready: ReadonlyArray<string>, working: string): FlowStats => {
+  const returned = histories.filter((history) => history.some((move) => move.to === working && move.from !== null && ready.includes(move.from))).length
+  return { finished: histories.length, returnedShare: share(returned, histories.length) }
 }
 
 export const datedPatches = (text: string, pattern: string): number => text.match(new RegExp(pattern, "gu"))?.length ?? 0

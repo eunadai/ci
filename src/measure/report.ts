@@ -1,4 +1,4 @@
-import type { PrStats, TicketStats } from "./rules.js"
+import type { FlowStats, PrStats, TicketStats } from "./rules.js"
 
 export interface TeamMeasure {
   readonly rulesKb: number
@@ -25,6 +25,7 @@ export interface Measure {
   readonly since: string
   readonly team: TeamMeasure | { readonly error: string }
   readonly tickets: TicketStats | { readonly error: string }
+  readonly flow?: FlowStats | { readonly error: string }
   readonly repos: ReadonlyArray<RepoMeasure>
 }
 
@@ -62,6 +63,17 @@ export const renderReport = (now: Measure, before: Measure | undefined): string 
       `| ${now.tickets.signed} | ${number(now.tickets.wordsMedian)}${delta(now.tickets.wordsMedian, was?.wordsMedian)} | ${percent(now.tickets.dictatingShare)} |`,
     )
   } else lines.push(`Não deu para medir: ${now.tickets.error}`)
+  if (now.flow !== undefined) {
+    lines.push("", "## Tickets do fluxo", "")
+    if (ok(now.flow)) {
+      const was = before?.flow !== undefined && ok(before.flow) ? before.flow : undefined
+      lines.push(
+        "| Concluídos | Voltaram depois de prontos |",
+        "| -- | -- |",
+        `| ${now.flow.finished} | ${percent(now.flow.returnedShare)}${delta(now.flow.returnedShare === null ? null : Math.round(now.flow.returnedShare * 100), was?.returnedShare == null ? undefined : Math.round(was.returnedShare * 100))} |`,
+      )
+    } else lines.push(`Não deu para medir: ${now.flow.error}`)
+  }
   lines.push(
     "",
     "## Repositórios",

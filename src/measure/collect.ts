@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { promisify } from "node:util"
 import { casaAlgum, globParaRegex } from "../glob.js"
 import type { RepoMeasure, TeamMeasure } from "./report.js"
-import { classifier, datedPatches, type MeasureConfig, type MergedPr, nonBlankLines } from "./rules.js"
+import { classifier, datedPatches, type MeasureConfig, type MergedPr, nonBlankLines, type Transition } from "./rules.js"
 
 const exec = promisify(execFile)
 
@@ -118,4 +118,22 @@ export const signedTickets = async (since: string, apiKey: string, config: Measu
     after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null
   } while (after)
   return descriptions
+}
+
+const FINISHED = `query($filter: IssueFilter, $after: String) { issues(first: 50, after: $after, filter: $filter) {
+  pageInfo { hasNextPage endCursor } nodes { history(first: 100) { nodes { fromState { name } toState { name } } } } } }`
+
+// The state changes of each ticket of the team finished since a date.
+export const finishedTickets = async (since: string, apiKey: string, config: MeasureConfig): Promise<Transition[][]> => {
+  const filter = { team: { key: { eq: config.tickets.team } }, completedAt: { gte: since } }
+  const histories: Transition[][] = []
+  let after: string | null = null
+  do {
+    const data = await graphql("https://api.linear.app/graphql", apiKey, FINISHED, { filter, after })
+    for (const issue of data.issues.nodes) {
+      histories.push(issue.history.nodes.map((move: any) => ({ from: move.fromState?.name ?? null, to: move.toState?.name ?? null })))
+    }
+    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null
+  } while (after)
+  return histories
 }

@@ -62,6 +62,11 @@
       "\\btestes? \\d+\\b",
       "\\btest \\d+\\b",
       "^#{1,4}\\s*testes\\s*$"
-    ]
+    ],
+    "ready": [
+      "In Review",
+      "Merging"
+    ],
+    "working": "In Progress"
   }
 }

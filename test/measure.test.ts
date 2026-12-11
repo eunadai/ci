@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { renderReport } from "../src/measure/report.js"
 import { tokenFor } from "../src/measure/collect.js"
-import { classifier, datedPatches, type MeasureConfig, prStats, ticketStats } from "../src/measure/rules.js"
+import { classifier, datedPatches, flowStats, type MeasureConfig, prStats, ticketStats } from "../src/measure/rules.js"
 
 const config = JSON.parse(readFileSync("measure.example.json", "utf8")) as MeasureConfig
 const kindOf = classifier(config)
@@ -60,6 +60,17 @@ describe("measure", () => {
     ["the shared token when the owner has none", "dono/app", "shared"],
   ])("token: %s", (_name, repo, token) => {
     expect(tokenFor(repo, { MEASURE_GITHUB_TOKEN: "shared", MEASURE_GITHUB_TOKEN_OUTRO_DONO: "outro" })).toBe(token)
+  })
+
+  // Pure rule: a ticket is reworked when it goes back to work after it was given as ready.
+  it.each([
+    ["straight through", [["Todo", "In Progress"], ["In Progress", "In Review"], ["In Review", "Merging"], ["Merging", "Done"]], 0],
+    ["sent back from review", [["In Progress", "In Review"], ["In Review", "In Progress"], ["In Progress", "In Review"]], 1],
+    ["sent back from the merge", [["In Review", "Merging"], ["Merging", "In Progress"]], 1],
+    ["blocked and resumed, never given as ready", [["In Progress", "Blocked"], ["Blocked", "In Progress"]], 0],
+  ])("flow: %s", (_name, moves, returned) => {
+    const history = moves.map(([from, to]) => ({ from: from!, to: to! }))
+    expect(flowStats([history], ["In Review", "Merging"], "In Progress")).toEqual({ finished: 1, returnedShare: returned })
   })
 
   it("the report shows each change since the last measure", () => {
