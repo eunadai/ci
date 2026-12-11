@@ -195,7 +195,7 @@ Um run pulado por falta de mudança termina verde, e um run que falhou continua 
 
 ## Medida semanal (`launchd/`)
 
-Toda sexta às 06:00, o mini mede o que o fluxo dos agentes produz e grava no ramo `measures`: um `AAAA-MM-DD.json` por semana e um `README.md` com a mudança desde a semana anterior. Roda no mini, e não no Actions, para ler os repositórios com o login do `gh` de lá, sem guardar token em segredo de CI. Os repositórios e os padrões ficam em [`measure.json`](measure.json).
+Toda sexta às 06:00, o mini mede o que o fluxo dos agentes produz e grava num repositório privado: um `AAAA-MM-DD.json` por semana e um `README.md` com a mudança desde a semana anterior. Roda no mini, e não no Actions, para ler os repositórios com o login do `gh` de lá, sem guardar token em segredo de CI. Como a configuração e as medidas citam repositórios privados, nenhuma das duas fica aqui: os repositórios e os padrões ficam em `~/.measure/measure.json`, no formato de [`measure.example.json`](measure.example.json), e o endereço do repositório das medidas em `~/.measure/measures-remote`.
 
 - **O que os agentes recebem:** o tamanho das regras, dos `AGENTS.md`, das skills e do workflow dos grupos, e quantos remendos datados há neles.
 - **Tickets assinados:** quantos ganharam `ok-eng` na semana, a mediana de palavras e quantos ditam testes em vez de dizer o resultado. Só mede se houver uma API key do Linear em `~/.measure/linear-key`.
@@ -205,6 +205,8 @@ Um item que falha vira uma linha «não deu para medir» e o resto segue. O scri
 
 ```sh
 git clone https://github.com/eunadai/ci.git ~/.measure/ci
+cp ~/.measure/ci/measure.example.json ~/.measure/measure.json   # e edite os repositórios
+echo https://github.com/<dono>/<repo-privado>.git > ~/.measure/measures-remote
 cp ~/.measure/ci/launchd/ai.nadai.measure-weekly.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.nadai.measure-weekly.plist
 ```

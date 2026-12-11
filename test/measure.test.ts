@@ -4,10 +4,10 @@ import { renderReport } from "../src/measure/report.js"
 import { tokenFor } from "../src/measure/collect.js"
 import { classifier, datedPatches, type MeasureConfig, prStats, ticketStats } from "../src/measure/rules.js"
 
-const config = JSON.parse(readFileSync("measure.json", "utf8")) as MeasureConfig
+const config = JSON.parse(readFileSync("measure.example.json", "utf8")) as MeasureConfig
 const kindOf = classifier(config)
 
-// Pure rules of the weekly measure, read with the real measure.json.
+// Pure rules of the weekly measure, read with measure.example.json.
 describe("measure", () => {
   it.each([
     ["apps/mobile/src/account/client.ts", "logic"],
@@ -56,10 +56,10 @@ describe("measure", () => {
   })
 
   it.each([
-    ["the owner's own token", "dimas-timmers/rara-paciente", "dimas"],
-    ["the shared token when the owner has none", "eunadai/canvas", "shared"],
+    ["the owner's own token", "outro-dono/app", "outro"],
+    ["the shared token when the owner has none", "dono/app", "shared"],
   ])("token: %s", (_name, repo, token) => {
-    expect(tokenFor(repo, { MEASURE_GITHUB_TOKEN: "shared", MEASURE_GITHUB_TOKEN_DIMAS_TIMMERS: "dimas" })).toBe(token)
+    expect(tokenFor(repo, { MEASURE_GITHUB_TOKEN: "shared", MEASURE_GITHUB_TOKEN_OUTRO_DONO: "outro" })).toBe(token)
   })
 
   it("the report shows each change since the last measure", () => {
