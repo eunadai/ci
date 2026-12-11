@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { cloneShallow, mergedPrs, repoSnapshot, signedTickets, teamSnapshot, tokenFor } from "./collect.js"
+import { cloneShallow, finishedTickets, mergedPrs, repoSnapshot, signedTickets, teamSnapshot, tokenFor } from "./collect.js"
 import { type Measure, type RepoMeasure, renderReport } from "./report.js"
-import { classifier, type MeasureConfig, prStats, ticketStats } from "./rules.js"
+import { classifier, flowStats, type MeasureConfig, prStats, ticketStats } from "./rules.js"
 
 const env = process.env
 const config = JSON.parse(readFileSync(env.MEASURE_CONFIG ?? "measure.json", "utf8")) as MeasureConfig
@@ -36,6 +36,12 @@ const tickets = env.LINEAR_API_KEY
   ? await signedTickets(since, env.LINEAR_API_KEY, config).then((found) => ticketStats(found, config.tickets.dictatesTests)).catch((error) => ({ error: failure(error) }))
   : { error: "sem LINEAR_API_KEY" }
 
+const { ready, working } = config.tickets
+const flow =
+  ready === undefined || working === undefined || !env.LINEAR_API_KEY
+    ? undefined
+    : await finishedTickets(since, env.LINEAR_API_KEY, config).then((found) => flowStats(found, ready, working)).catch((error) => ({ error: failure(error) }))
+
 const repos: RepoMeasure[] = []
 for (const repo of config.repos) {
   try {
@@ -48,7 +54,7 @@ for (const repo of config.repos) {
 }
 rmSync(work, { recursive: true, force: true })
 
-const measure: Measure = { date, since, team, tickets, repos }
+const measure: Measure = { date, since, team, tickets, ...(flow === undefined ? {} : { flow }), repos }
 const earlier = readdirSync(out).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name) && name < `${date}.json`).sort().at(-1)
 const before = earlier ? (JSON.parse(readFileSync(join(out, earlier), "utf8")) as Measure) : undefined
 writeFileSync(join(out, `${date}.json`), `${JSON.stringify(measure, null, 2)}\n`)

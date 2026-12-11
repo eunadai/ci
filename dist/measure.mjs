@@ -97,6 +97,10 @@ var ticketStats = (descriptions, dictatesTests) => {
     dictatingShare: share(dictating, descriptions.length)
   };
 };
+var flowStats = (histories, ready2, working2) => {
+  const returned = histories.filter((history) => history.some((move) => move.to === working2 && move.from !== null && ready2.includes(move.from))).length;
+  return { finished: histories.length, returnedShare: share(returned, histories.length) };
+};
 var datedPatches = (text, pattern) => text.match(new RegExp(pattern, "gu"))?.length ?? 0;
 
 // src/measure/collect.ts
@@ -198,6 +202,21 @@ var signedTickets = async (since2, apiKey, config2) => {
   } while (after);
   return descriptions;
 };
+var FINISHED = `query($filter: IssueFilter, $after: String) { issues(first: 50, after: $after, filter: $filter) {
+  pageInfo { hasNextPage endCursor } nodes { history(first: 100) { nodes { fromState { name } toState { name } } } } } }`;
+var finishedTickets = async (since2, apiKey, config2) => {
+  const filter = { team: { key: { eq: config2.tickets.team } }, completedAt: { gte: since2 } };
+  const histories = [];
+  let after = null;
+  do {
+    const data = await graphql("https://api.linear.app/graphql", apiKey, FINISHED, { filter, after });
+    for (const issue of data.issues.nodes) {
+      histories.push(issue.history.nodes.map((move) => ({ from: move.fromState?.name ?? null, to: move.toState?.name ?? null })));
+    }
+    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+  } while (after);
+  return histories;
+};
 
 // src/measure/report.ts
 var number = (value, digits = 0) => value === null || value === void 0 ? "\u2014" : value.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -228,6 +247,17 @@ var renderReport = (now, before2) => {
       `| ${now.tickets.signed} | ${number(now.tickets.wordsMedian)}${delta(now.tickets.wordsMedian, was?.wordsMedian)} | ${percent(now.tickets.dictatingShare)} |`
     );
   } else lines.push(`N\xE3o deu para medir: ${now.tickets.error}`);
+  if (now.flow !== void 0) {
+    lines.push("", "## Tickets do fluxo", "");
+    if (ok(now.flow)) {
+      const was = before2?.flow !== void 0 && ok(before2.flow) ? before2.flow : void 0;
+      lines.push(
+        "| Conclu\xEDdos | Voltaram depois de prontos |",
+        "| -- | -- |",
+        `| ${now.flow.finished} | ${percent(now.flow.returnedShare)}${delta(now.flow.returnedShare === null ? null : Math.round(now.flow.returnedShare * 100), was?.returnedShare == null ? void 0 : Math.round(was.returnedShare * 100))} |`
+      );
+    } else lines.push(`N\xE3o deu para medir: ${now.flow.error}`);
+  }
   lines.push(
     "",
     "## Reposit\xF3rios",
@@ -274,6 +304,8 @@ var cloned = (repo) => {
 };
 var team = await cloned(config.team.repo).then((dir) => teamSnapshot(dir, config)).catch((error) => ({ error: failure(error) }));
 var tickets = env.LINEAR_API_KEY ? await signedTickets(since, env.LINEAR_API_KEY, config).then((found) => ticketStats(found, config.tickets.dictatesTests)).catch((error) => ({ error: failure(error) })) : { error: "sem LINEAR_API_KEY" };
+var { ready, working } = config.tickets;
+var flow = ready === void 0 || working === void 0 || !env.LINEAR_API_KEY ? void 0 : await finishedTickets(since, env.LINEAR_API_KEY, config).then((found) => flowStats(found, ready, working)).catch((error) => ({ error: failure(error) }));
 var repos = [];
 for (const repo of config.repos) {
   try {
@@ -285,7 +317,7 @@ for (const repo of config.repos) {
   }
 }
 rmSync(work, { recursive: true, force: true });
-var measure = { date, since, team, tickets, repos };
+var measure = { date, since, team, tickets, ...flow === void 0 ? {} : { flow }, repos };
 var earlier = readdirSync(out).filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name) && name < `${date}.json`).sort().at(-1);
 var before = earlier ? JSON.parse(readFileSync2(join2(out, earlier), "utf8")) : void 0;
 writeFileSync(join2(out, `${date}.json`), `${JSON.stringify(measure, null, 2)}
