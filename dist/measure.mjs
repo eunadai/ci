@@ -265,10 +265,12 @@ var failure = (error) => {
   for (const secret of secrets) text = text.replaceAll(secret, "***");
   return text;
 };
-var cloned = async (repo) => {
+var clones = /* @__PURE__ */ new Map();
+var cloned = (repo) => {
   const dir = join2(work, repo.replace("/", "__"));
-  await cloneShallow(repo, tokenFor(repo, env), dir);
-  return dir;
+  const clone = clones.get(repo) ?? cloneShallow(repo, tokenFor(repo, env), dir).then(() => dir);
+  clones.set(repo, clone);
+  return clone;
 };
 var team = await cloned(config.team.repo).then((dir) => teamSnapshot(dir, config)).catch((error) => ({ error: failure(error) }));
 var tickets = env.LINEAR_API_KEY ? await signedTickets(since, env.LINEAR_API_KEY, config).then((found) => ticketStats(found, config.tickets.dictatesTests)).catch((error) => ({ error: failure(error) })) : { error: "sem LINEAR_API_KEY" };

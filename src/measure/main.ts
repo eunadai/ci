@@ -21,10 +21,13 @@ const failure = (error: unknown): string => {
   return text
 }
 
-const cloned = async (repo: string): Promise<string> => {
+// One clone per repository: the team's repository may also be one of the measured ones.
+const clones = new Map<string, Promise<string>>()
+const cloned = (repo: string): Promise<string> => {
   const dir = join(work, repo.replace("/", "__"))
-  await cloneShallow(repo, tokenFor(repo, env), dir)
-  return dir
+  const clone = clones.get(repo) ?? cloneShallow(repo, tokenFor(repo, env), dir).then(() => dir)
+  clones.set(repo, clone)
+  return clone
 }
 
 const team = await cloned(config.team.repo).then((dir) => teamSnapshot(dir, config)).catch((error) => ({ error: failure(error) }))
