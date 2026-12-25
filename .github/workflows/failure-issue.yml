@@ -46,7 +46,7 @@ jobs:
           file=${WORKFLOW_REF%@*}
           file=${file##*/}
           marker="<!-- ci:failure-issue:$file -->"
-          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author 'app/github-actions' --limit 100 \
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author 'github-actions[bot]' --limit 100 \
             --json number,body --jq "[.[] | select(.body | contains(\"$marker\"))][0].number // \"\"")
           if [ "$RESULT" = success ]; then
             if [ -n "$number" ]; then
